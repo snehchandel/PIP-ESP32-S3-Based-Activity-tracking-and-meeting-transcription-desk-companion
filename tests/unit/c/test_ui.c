@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include "mascot.h"
+#include "rlcd_convert.h"
 #include "ui_layout.h"
 #include "ui_render.h"
 #include "tinytest.h"
@@ -595,6 +596,40 @@ int main(void)
     CHECK_EQ(ui_slide_dir(SCREEN_IDLE_READY, SCREEN_DAILY_TASKS), 1);
     CHECK_EQ(ui_slide_dir(SCREEN_IDLE_READY, SCREEN_ALARM_RINGING), 2);
     CHECK_EQ(ui_slide_dir(SCREEN_ERROR, SCREEN_IDLE_READY), -2);
+
+    /* panel conversion (byte-wise) == the per-pixel reference mapping, on random frames and a rendered screen */
+    {
+        static rlcd_fb_t src;
+        static uint8_t fast[RLCD_FB_BYTES], want[RLCD_FB_BYTES];
+        srand(7);
+        for (int k = 0; k < 4; k++) {
+            if (k < 3) {
+                for (int i = 0; i < RLCD_FB_BYTES; i++) {
+                    src.px[i] = (uint8_t)(k == 0 ? rand() : (k == 1 ? 0x00 : 0xFF));
+                }
+            } else {
+                ui_render(&src, &m, NULL);
+            }
+            memset(want, 0, sizeof want);
+            for (int bx = 0; bx < RLCD_W / 2; bx++) {
+                for (int by = 0; by < RLCD_H / 4; by++) {
+                    uint8_t o = 0;
+                    for (int ly = 0; ly < 4; ly++) {
+                        int y = RLCD_H - 1 - (by * 4 + ly);
+                        for (int lx = 0; lx < 2; lx++) {
+                            int x = bx * 2 + lx;
+                            if (!((src.px[y * RLCD_STRIDE + (x >> 3)] >> (7 - (x & 7))) & 1)) {
+                                o = (uint8_t)(o | (1u << (7 - (ly * 2 + lx))));
+                            }
+                        }
+                    }
+                    want[bx * (RLCD_H / 4) + by] = o;
+                }
+            }
+            rlcd_panel_convert(&src, fast);
+            CHECK(memcmp(fast, want, sizeof want) == 0);
+        }
+    }
 
     /* host render budget: <= 2 ms per full frame */
     m.page = PAGE_FOCUS;

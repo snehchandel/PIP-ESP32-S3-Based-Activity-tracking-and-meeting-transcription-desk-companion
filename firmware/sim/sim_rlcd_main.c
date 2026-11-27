@@ -2,6 +2,7 @@
  *   sim_rlcd --render-all <dir>          batch render all 13 screens (PNG + meta JSON)
  *   sim_rlcd --render-acts <dir>         4 frames of every PIP act (contact sheets: tools/act_sheet.py)
  *   sim_rlcd --render-slides <dir>       frames of the screen-to-screen slide transitions
+ *   sim_rlcd --bench [seconds]           render cost per screen (full / page / PIP) + frame hash
  *   sim_rlcd --tcp 127.0.0.1:18422       virtual device speaking USB protocol v1 over TCP
  */
 #include <stdio.h>
@@ -11,6 +12,7 @@
 int sim_render_all(const char *dir);
 int sim_render_acts(const char *dir);
 int sim_render_slides(const char *dir);
+int sim_bench(int seconds);
 int sim_tcp_run(const char *host, int port, const char *offline_events_json);
 
 static void usage(void)
@@ -26,6 +28,9 @@ int main(int argc, char **argv)
     }
     if (argc >= 3 && strcmp(argv[1], "--render-acts") == 0) {
         return sim_render_acts(argv[2]);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--bench") == 0) {
+        return sim_bench(argc >= 3 ? atoi(argv[2]) : 60);
     }
     if (argc >= 3 && strcmp(argv[1], "--render-slides") == 0) {
         return sim_render_slides(argv[2]);

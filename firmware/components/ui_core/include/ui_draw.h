@@ -17,6 +17,7 @@ void fb_clear(rlcd_fb_t *fb, ink_t ink);
 void fb_set(rlcd_fb_t *fb, int x, int y, ink_t ink);
 int fb_get(const rlcd_fb_t *fb, int x, int y);
 void fb_fill_rect(rlcd_fb_t *fb, int x, int y, int w, int h, ink_t ink);
+void fb_span(rlcd_fb_t *fb, int x0, int x1, int y, ink_t ink); /* x0..x1 inclusive, clipped, byte-wise */
 void fb_hline(rlcd_fb_t *fb, int x, int y, int w, int thick, ink_t ink);
 void fb_vline(rlcd_fb_t *fb, int x, int y, int h, int thick, ink_t ink);
 void fb_rect(rlcd_fb_t *fb, int x, int y, int w, int h, int thick, ink_t ink);
@@ -38,6 +39,9 @@ int fb_pat(int pat, int x, int y);
 void fb_fill_ellipse(rlcd_fb_t *fb, int cx, int cy, int rx, int ry, ink_t ink);
 void fb_fill_ellipse_pat(rlcd_fb_t *fb, int cx, int cy, int rx, int ry, int pat);
 void fb_ellipse(rlcd_fb_t *fb, int cx, int cy, int rx, int ry, int thick, ink_t ink);
+/* the run of row y inside a triangle (area = signed doubled area); false when the row misses it */
+bool fb_tri_run(int x0, int y0, int x1, int y1, int x2, int y2, int area, int minx, int maxx, int y, int *a, int *b);
+int fb_tri_area(int x0, int y0, int x1, int y1, int x2, int y2);
 void fb_fill_triangle_pat(rlcd_fb_t *fb, int x0, int y0, int x1, int y1, int x2, int y2, int pat);
 void fb_fill_quad(rlcd_fb_t *fb, const int *xs, const int *ys, ink_t ink);
 void fb_fill_quad_pat(rlcd_fb_t *fb, const int *xs, const int *ys, int pat);

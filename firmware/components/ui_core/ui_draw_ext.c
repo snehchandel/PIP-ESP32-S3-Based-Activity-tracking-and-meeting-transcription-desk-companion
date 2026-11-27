@@ -17,6 +17,10 @@ int fb_pat(int pat, int x, int y)
 
 static void span(rlcd_fb_t *fb, int x0, int x1, int y, int pat, ink_t ink)
 {
+    if (pat < 0) {
+        fb_span(fb, x0, x1, y, ink);
+        return;
+    }
     for (int x = x0; x <= x1; x++) {
         if (pat < 0) {
             fb_set(fb, x, y, ink);
@@ -66,7 +70,6 @@ void fb_ellipse(rlcd_fb_t *fb, int cx, int cy, int rx, int ry, int thick, ink_t 
     }
 }
 
-static int edge(int ax, int ay, int bx, int by, int px, int py) { return (bx - ax) * (py - ay) - (by - ay) * (px - ax); }
 
 void fb_fill_triangle_pat(rlcd_fb_t *fb, int x0, int y0, int x1, int y1, int x2, int y2, int pat)
 {
@@ -74,15 +77,17 @@ void fb_fill_triangle_pat(rlcd_fb_t *fb, int x0, int y0, int x1, int y1, int x2,
     int maxx = x0 > x1 ? (x0 > x2 ? x0 : x2) : (x1 > x2 ? x1 : x2);
     int miny = y0 < y1 ? (y0 < y2 ? y0 : y2) : (y1 < y2 ? y1 : y2);
     int maxy = y0 > y1 ? (y0 > y2 ? y0 : y2) : (y1 > y2 ? y1 : y2);
-    int area = edge(x0, y0, x1, y1, x2, y2);
+    int area = fb_tri_area(x0, y0, x1, y1, x2, y2);
     if (area == 0) {
         return;
     }
     for (int y = miny; y <= maxy; y++) {
-        for (int x = minx; x <= maxx; x++) {
-            int w0 = edge(x1, y1, x2, y2, x, y), w1 = edge(x2, y2, x0, y0, x, y), w2 = edge(x0, y0, x1, y1, x, y);
-            bool in = (area > 0 && w0 >= 0 && w1 >= 0 && w2 >= 0) || (area < 0 && w0 <= 0 && w1 <= 0 && w2 <= 0);
-            if (in && fb_pat(pat, x, y)) {
+        int a, b;
+        if (!fb_tri_run(x0, y0, x1, y1, x2, y2, area, minx, maxx, y, &a, &b)) {
+            continue;
+        }
+        for (int x = a; x <= b; x++) {
+            if (fb_pat(pat, x, y)) {
                 fb_set(fb, x, y, INK_BLACK);
             }
         }

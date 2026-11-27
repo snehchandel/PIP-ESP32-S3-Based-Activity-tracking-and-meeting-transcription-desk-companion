@@ -159,3 +159,74 @@ int sim_render_slides(const char *dir)
     printf("slides rendered (%d failures)\n", failures);
     return failures ? 1 : 0;
 }
+
+/* sim_rlcd --bench [seconds]: for every screen, PIP plays its acts for <seconds> of device time (20 FPS) and each
+ * frame is rendered three ways - full screen, the page without PIP, PIP alone on a blank buffer - to show where
+ * render time goes. The FNV-1a hash of all full frames proves a drawing optimisation changed no pixel. */
+#ifdef _WIN32
+#include <windows.h>
+static double now_s(void)
+{
+    LARGE_INTEGER c, f;
+    QueryPerformanceCounter(&c);
+    QueryPerformanceFrequency(&f);
+    return (double)c.QuadPart / (double)f.QuadPart;
+}
+#else
+static double now_s(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+}
+#endif
+
+int sim_bench(int seconds)
+{
+    static rlcd_fb_t fb;
+    uint64_t all = 1469598103934665603ull;
+    int frames_per = seconds * 20;
+    printf("%-24s %9s %9s %9s  %s\n", "screen", "full_us", "page_us", "pip_us", "hash");
+    for (int s = 0; s < SCREEN_COUNT; s++) {
+        ui_model_t m;
+        sim_scenario((ui_screen_t)s, &m);
+        mascot_anim_t an;
+        mascot_anim_init(&an, 1234u + (uint32_t)s, 0);
+        double full = 0, page = 0, pip = 0;
+        uint64_t h = 1469598103934665603ull;
+        const ui_stage_t *st = s == SCREEN_IDLE_READY ? &UI_STAGE_WORLD : &UI_STAGE_COLUMN;
+        for (int f = 0; f < frames_per; f++) {
+            uint32_t ms = (uint32_t)f * 50u;
+            mascot_set_scene(&an, ui_mode_for(&m), 0, ms);
+            if (an.mode == PIP_MODE_PICK) {
+                mascot_set_pick(&an, m.voice_choice, UI_VOICE_CHOICES);
+            }
+            mascot_anim_step(&an, ms);
+            m.pose = an.pose;
+            m.anim_ms = ms;
+            double t0 = now_s();
+            ui_render(&fb, &m, NULL);
+            double t1 = now_s();
+            for (int i = 0; i < RLCD_FB_BYTES; i++) {
+                h = (h ^ fb.px[i]) * 1099511628211ull;
+            }
+            double t2 = now_s();
+            ui_mascot_hide(true);
+            ui_render(&fb, &m, NULL);
+            ui_mascot_hide(false);
+            double t3 = now_s();
+            fb_clear(&fb, INK_WHITE);
+            ui_draw_mascot_on(&fb, &m.pose, st);
+            double t4 = now_s();
+            full += t1 - t0;
+            page += t3 - t2;
+            pip += t4 - t3;
+        }
+        all = (all ^ h) * 1099511628211ull;
+        double k = 1e6 / frames_per;
+        printf("%-24s %9.1f %9.1f %9.1f  %016llx\n", ui_screen_name((ui_screen_t)s), full * k, page * k, pip * k,
+               (unsigned long long)h);
+    }
+    printf("all frames hash %016llx\n", (unsigned long long)all);
+    return 0;
+}

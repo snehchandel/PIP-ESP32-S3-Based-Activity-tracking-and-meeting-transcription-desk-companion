@@ -26,6 +26,7 @@ set(CORE_SRC
     ${FW}/components/ui_core/ui_slide.c
     ${FW}/components/ui_core/ui_weather.c
     ${FW}/components/ui_core/ui_render.c
+    ${FW}/components/ui_core/rlcd_convert.c
     ${FW}/components/ui_core/fonts_gen.c
     ${FW}/components/ui_core/icons_gen.c
     ${FW}/main/app_controller.c

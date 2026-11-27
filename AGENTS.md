@@ -416,6 +416,11 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
 - Firmware 1.8.1 adds frame timing to DIAG (`ui`: frames/fps10, render/lock/convert/spi µs as [avg,max], `overlap`
   = flushes that began while the previous SPI transfer still ran; reset on every report). Idle world on hardware:
   ~18 FPS, render 26 ms, convert 10 ms, SPI 12 ms at 10 MHz, app lock held up to 27 ms, overlap 0.
+- Firmware 1.8.2: shapes fill as byte-wise row spans (`fb_span`), glyphs blit by byte shifts, the panel conversion
+  works on bytes (`ui_core/rlcd_convert.c`, checked against the per-pixel mapping in `test_ui`). Same pixels:
+  `sim_rlcd --bench 120` hashes 33,600 frames, unchanged (`6569ba8a04e18f56`). Idle on hardware: ~19.4 FPS,
+  render 8.6 ms, convert 2.7 ms, lock max 10 ms (UI CPU ~22 % of core 1, was ~65 %). Next: SPI 12 ms is now the
+  largest part (20 MHz untested), then a cached page (PIP alone is ~20 % of the idle render).
 - Wake word: stock Espressif words only; a custom "Hey PIP" needs a trained model (paid service) or a PC-side
   detector (rejected by the user in favour of on-device privacy).
 - Four old ruff findings in tests (SIM117 ×2, RUF015, RUF059) are pre-existing and harmless.

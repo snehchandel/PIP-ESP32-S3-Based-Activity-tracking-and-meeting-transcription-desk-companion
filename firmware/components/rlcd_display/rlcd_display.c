@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "board_pins.h"
+#include "rlcd_convert.h"
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_heap_caps.h"
@@ -65,29 +66,6 @@ static void cmd(uint8_t c, const uint8_t *data, size_t n)
         static const uint8_t d_[] = {__VA_ARGS__};          \
         cmd((c), d_, sizeof d_);                            \
     } while (0)
-
-void rlcd_display_convert(const rlcd_fb_t *fb, uint8_t *panel)
-{
-    /* Landscape mapping (verified against vendor LUT): logical (x, y) ->
-     * inv_y = 299 - y; index = (x / 2) * 75 + inv_y / 4; bit = 7 - ((inv_y % 4) * 2 + x % 2) */
-    for (int bx = 0; bx < RLCD_W / 2; bx++) {
-        for (int by = 0; by < RLCD_H / 4; by++) {
-            uint8_t out = 0;
-            for (int ly = 0; ly < 4; ly++) {
-                int y = RLCD_H - 1 - (by * 4 + ly);
-                const uint8_t *row = &fb->px[y * RLCD_STRIDE];
-                for (int lx = 0; lx < 2; lx++) {
-                    int x = bx * 2 + lx;
-                    int black = (row[x >> 3] >> (7 - (x & 7))) & 1;
-                    if (!black) { /* panel: 1 = white */
-                        out = (uint8_t)(out | (1u << (7 - (ly * 2 + lx))));
-                    }
-                }
-            }
-            panel[bx * (RLCD_H / 4) + by] = out;
-        }
-    }
-}
 
 static void panel_reset(void)
 {
@@ -178,7 +156,7 @@ esp_err_t rlcd_display_flush(const rlcd_fb_t *fb)
     }
     int64_t c0 = esp_timer_get_time();
     bool busy = s_tx_busy; /* the previous transfer is still reading s_panel */
-    rlcd_display_convert(fb, s_panel);
+    rlcd_panel_convert(fb, s_panel);
     int64_t c1 = esp_timer_get_time();
     taskENTER_CRITICAL(&s_mux);
     rlcd_stat_add(&s_stats.convert, (uint32_t)(c1 - c0));

@@ -23,7 +23,5 @@ esp_err_t rlcd_display_init(void);
 void rlcd_display_stats_take(rlcd_stats_t *out); /* copy and reset */
 void rlcd_stat_add(rlcd_stat_t *s, uint32_t us);
 esp_err_t rlcd_display_flush(const rlcd_fb_t *fb);
-/* Pure conversion (exposed for tests): logical fb -> panel RAM image (15000 B). */
-void rlcd_display_convert(const rlcd_fb_t *fb, uint8_t *panel);
 
 #endif
