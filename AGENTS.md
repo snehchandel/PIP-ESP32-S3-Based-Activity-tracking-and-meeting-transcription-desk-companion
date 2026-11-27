@@ -413,6 +413,9 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   ear. Transcription: Parakeet-TDT-0.6B v3 (AMI far-field 34.8 vs Whisper's 46.3 % WER) is the meeting default
   (ADR-039), on the GPU since ADR-040 (28-min meeting in 36 s), with vocabulary boosting. **Not yet:** the packaged
   PIP.exe rebuilt (onnx-asr, onnxruntime-gpu, the bigger GPU pack), the planned fine-tune on corrected meetings.
+- Firmware 1.8.1 adds frame timing to DIAG (`ui`: frames/fps10, render/lock/convert/spi µs as [avg,max], `overlap`
+  = flushes that began while the previous SPI transfer still ran; reset on every report). Idle world on hardware:
+  ~18 FPS, render 26 ms, convert 10 ms, SPI 12 ms at 10 MHz, app lock held up to 27 ms, overlap 0.
 - Wake word: stock Espressif words only; a custom "Hey PIP" needs a trained model (paid service) or a PC-side
   detector (rejected by the user in favour of on-device privacy).
 - Four old ruff findings in tests (SIM117 ×2, RUF015, RUF059) are pre-existing and harmless.

@@ -7,7 +7,9 @@
 #include "driver/spi_master.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_panel_io.h"
+#include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -17,6 +19,41 @@ static uint8_t *s_panel; /* DMA-capable panel RAM image */
 
 #define RLCD_SPI_HOST SPI2_HOST
 #define RLCD_PCLK_HZ (10 * 1000 * 1000) /* start 10 MHz (spec: 20 MHz max) */
+
+static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
+static rlcd_stats_t s_stats;
+static volatile bool s_tx_busy;
+static int64_t s_tx_start_us;
+
+void rlcd_stat_add(rlcd_stat_t *s, uint32_t us)
+{
+    s->n++;
+    s->sum_us += us;
+    if (us > s->max_us) {
+        s->max_us = us;
+    }
+}
+
+void rlcd_display_stats_take(rlcd_stats_t *out)
+{
+    taskENTER_CRITICAL(&s_mux);
+    *out = s_stats;
+    memset(&s_stats, 0, sizeof s_stats);
+    taskEXIT_CRITICAL(&s_mux);
+    out->pclk_hz = RLCD_PCLK_HZ;
+}
+
+static bool IRAM_ATTR on_color_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t *ev, void *ctx)
+{
+    int64_t now = esp_timer_get_time();
+    taskENTER_CRITICAL_ISR(&s_mux);
+    if (s_tx_busy) {
+        rlcd_stat_add(&s_stats.spi, (uint32_t)(now - s_tx_start_us));
+    }
+    s_tx_busy = false;
+    taskEXIT_CRITICAL_ISR(&s_mux);
+    return false;
+}
 
 static void cmd(uint8_t c, const uint8_t *data, size_t n)
 {
@@ -116,6 +153,7 @@ esp_err_t rlcd_display_init(void)
         .lcd_param_bits = 8,
         .spi_mode = 0,
         .trans_queue_depth = 4,
+        .on_color_trans_done = on_color_done,
     };
     err = esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)RLCD_SPI_HOST, &io, &s_io);
     if (err != ESP_OK) {
@@ -138,8 +176,25 @@ esp_err_t rlcd_display_flush(const rlcd_fb_t *fb)
     if (!s_io || !s_panel) {
         return ESP_ERR_INVALID_STATE;
     }
+    int64_t c0 = esp_timer_get_time();
+    bool busy = s_tx_busy; /* the previous transfer is still reading s_panel */
     rlcd_display_convert(fb, s_panel);
+    int64_t c1 = esp_timer_get_time();
+    taskENTER_CRITICAL(&s_mux);
+    rlcd_stat_add(&s_stats.convert, (uint32_t)(c1 - c0));
+    if (busy) {
+        s_stats.overlap++;
+    }
+    taskEXIT_CRITICAL(&s_mux);
     CMD(0x2A, 0x12, 0x2A); /* column address window */
     CMD(0x2B, 0x00, 0xC7); /* page address window */
-    return esp_lcd_panel_io_tx_color(s_io, 0x2C, s_panel, RLCD_FB_BYTES);
+    taskENTER_CRITICAL(&s_mux);
+    s_tx_busy = true;
+    s_tx_start_us = esp_timer_get_time();
+    taskEXIT_CRITICAL(&s_mux);
+    esp_err_t err = esp_lcd_panel_io_tx_color(s_io, 0x2C, s_panel, RLCD_FB_BYTES);
+    if (err != ESP_OK) {
+        s_tx_busy = false;
+    }
+    return err;
 }

@@ -121,6 +121,8 @@ static const char *reset_reason(void)
     }
 }
 
+static int ui_timing_json(char *out, size_t cap);
+
 static void io_diag(void *ctx, app_diag_t *d)
 {
     d->free_heap_b = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
@@ -136,6 +138,8 @@ static void io_diag(void *ctx, app_diag_t *d)
     shtc3_stats(&env_ok, &env_fail);
     int n = snprintf(d->extra, sizeof d->extra, "\"env\":{\"ok\":%lu,\"fail\":%lu},", (unsigned long)env_ok,
                      (unsigned long)env_fail);
+    n += ui_timing_json(d->extra + n, sizeof d->extra - (size_t)n);
+    d->extra[n++] = ',';
     n += net_link_status_json(d->extra + n, sizeof d->extra - (size_t)n);
     if (n > 0 && (size_t)n + 2 < sizeof d->extra) {
         d->extra[n++] = ',';
@@ -243,9 +247,38 @@ static void on_wake(int source, void *ctx)
     unlock();
 }
 
+/* UI frame timing since the last DIAG report (written by the ui task, read and reset by io_diag) */
+static portMUX_TYPE s_ft_mux = portMUX_INITIALIZER_UNLOCKED;
+static struct {
+    rlcd_stat_t render, lock;
+    uint32_t frames, win_start_ms;
+} s_ft;
+
+static int ui_timing_json(char *out, size_t cap)
+{
+    rlcd_stats_t ds;
+    rlcd_display_stats_take(&ds);
+    taskENTER_CRITICAL(&s_ft_mux);
+    rlcd_stat_t r = s_ft.render, l = s_ft.lock;
+    uint32_t frames = s_ft.frames, win = now_ms() - s_ft.win_start_ms;
+    memset(&s_ft, 0, sizeof s_ft);
+    s_ft.win_start_ms = now_ms();
+    taskEXIT_CRITICAL(&s_ft_mux);
+#define AVG(s) (unsigned long)((s).n ? (s).sum_us / (s).n : 0u)
+    return snprintf(out, cap,
+                    "\"ui\":{\"win_ms\":%lu,\"frames\":%lu,\"fps10\":%lu,\"render_us\":[%lu,%lu],\"lock_us\":[%lu,%lu],"
+                    "\"convert_us\":[%lu,%lu],\"spi_us\":[%lu,%lu],\"overlap\":%lu,\"spi_hz\":%lu}",
+                    (unsigned long)win, (unsigned long)frames,
+                    (unsigned long)(win ? (uint64_t)frames * 10000u / win : 0u), AVG(r), (unsigned long)r.max_us, AVG(l),
+                    (unsigned long)l.max_us, AVG(ds.convert), (unsigned long)ds.convert.max_us, AVG(ds.spi),
+                    (unsigned long)ds.spi.max_us, (unsigned long)ds.overlap, (unsigned long)ds.pclk_hz);
+#undef AVG
+}
+
 static void ui_task(void *arg)
 {
     uint32_t last_batt = 0, last_rtc_sync = 0, last_env = 0, env_every = 30000u;
+    s_ft.win_start_ms = now_ms();
     for (;;) {
         uint32_t t = now_ms();
         int16_t temp_c10 = 0;
@@ -257,6 +290,7 @@ static void ui_task(void *arg)
             env_every = env_ok ? 30000u : 2000u; /* a miss is retried soon */
         }
         lock();
+        int64_t lock_us = esp_timer_get_time();
         if (env_due) {
             app_set_indoor(&s_app, env_ok, temp_c10, hum);
         }
@@ -284,8 +318,17 @@ static void ui_task(void *arg)
         }
         last_prog = prog;
         dev_ota_confirm_if_healthy(t);
+        int64_t r0 = esp_timer_get_time();
         bool flush = app_render_if_dirty(&s_app);
+        int64_t r1 = esp_timer_get_time();
         unlock();
+        taskENTER_CRITICAL(&s_ft_mux);
+        rlcd_stat_add(&s_ft.lock, (uint32_t)(r1 - lock_us));
+        if (flush) {
+            rlcd_stat_add(&s_ft.render, (uint32_t)(r1 - r0));
+            s_ft.frames++;
+        }
+        taskEXIT_CRITICAL(&s_ft_mux);
         if (flush && s_display_ok) {
             rlcd_display_flush(&s_app.fb); /* only the ui task renders, so fb is stable here */
         }
