@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -75,10 +76,13 @@ static esp_err_t to_page(httpd_req_t *r, httpd_err_code_t err)
 
 static esp_err_t scan(httpd_req_t *r)
 {
-    static char out[1600];
-    int n = s_ops.scan_json ? s_ops.scan_json(out, sizeof out) : 0;
+    const size_t cap = 1600; /* PSRAM, only while the page asks: internal RAM is tight */
+    char *out = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+    int n = out && s_ops.scan_json ? s_ops.scan_json(out, cap) : 0;
     httpd_resp_set_type(r, "application/json");
-    return httpd_resp_send(r, n > 0 ? out : "{\"aps\":[]}", HTTPD_RESP_USE_STRLEN);
+    esp_err_t e = httpd_resp_send(r, n > 0 ? out : "{\"aps\":[]}", HTTPD_RESP_USE_STRLEN);
+    heap_caps_free(out);
+    return e;
 }
 
 static esp_err_t status(httpd_req_t *r)

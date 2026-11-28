@@ -539,11 +539,15 @@ static bool save_cfg(const dev_config_t *c, unsigned changed)
 
 static int portal_scan_json(char *out, size_t cap)
 {
-    static wifi_ap_record_t aps[20];
+    wifi_ap_record_t *aps = heap_caps_malloc(20 * sizeof *aps, MALLOC_CAP_SPIRAM); /* only while the page scans */
+    if (!aps) {
+        return 0;
+    }
     s_portal_scanning = true;
     wifi_scan_config_t sc = {0};
     if (esp_wifi_scan_start(&sc, true) != ESP_OK) {
         s_portal_scanning = false;
+        heap_caps_free(aps);
         return 0;
     }
     uint16_t n = 20;
@@ -567,6 +571,7 @@ static int portal_scan_json(char *out, size_t cap)
                               aps[i].rssi, aps[i].authmode == WIFI_AUTH_OPEN ? "false" : "true");
     }
     o += (size_t)snprintf(out + o, cap - o, "]}");
+    heap_caps_free(aps);
     return (int)o;
 }
 
