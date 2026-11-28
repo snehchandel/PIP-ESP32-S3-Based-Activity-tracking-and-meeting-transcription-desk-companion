@@ -675,3 +675,51 @@ random picks from a library.
   resource callback can't see the caller's key, so it could leak transcripts to a key without `meetings:read`), and
   plain HTTP on the network (phones need HTTPS for the microphone, and keys would travel in the clear).
 - **Guide for app builders:** `docs/API.md`.
+
+## ADR-043 — Bring your own device: record on this PC, with a phone, or from any app
+- **Context:** meetings could only be recorded by the PIP board (or imported as a file). The user wants anyone to
+  record with whatever they have: the PC's microphone, a headset or USB microphone, the sound of a Teams/Zoom/Meet
+  call, or a phone. No PIP phone app.
+- **Decision:**
+  - *This PC* (`capture/pc.py`, `soundcard`): any Windows microphone plus WASAPI loopback of the default output.
+    Each source is read in 20 ms blocks at 16 kHz. A mixer on the wall clock takes what is due from each, because
+    loopback hands out silence faster than real time when nothing plays, so the sample count can't be the clock.
+    The mix goes into the meeting's normal WAV through `MeetingService` (storage, crash recovery, transcription
+    and summaries unchanged). Both tracks are also kept side by side in `<id>.tracks.raw`.
+  - *Room vs. call:* lines clearly louder in the PC's sound are the call, the rest the room. The two sides are
+    clustered separately, so a remote voice never merges with a local one. One voice on the microphone is named
+    after the user. Mixing both into one track
+    would lose this.
+  - *Phones and apps:* `WS /ws/record` (`capture/stream.py`) takes PCM16 at any rate, or WebM/Ogg/MP4 decoded by
+    PyAV in a thread. A dropped connection leaves the meeting open, and `resume_meeting` carries on. The phone page
+    (`host/phone`, served at `/phone` over the ADR-042 home-network listener) records with Web Audio and sends
+    PCM16, uploads files, and takes Android share-sheet files (Web Share Target). For iPhone it explains a "Send
+    to PIP" Shortcut.
+  - Pause drops audio (shorter recording, not silence). There are checks before and during a recording: a mic
+    test (`GET /recording/level`), a warning after 12 s of silence, a Bluetooth-headset warning (hands-free
+    profile), and sources that reopen after an unplug.
+- **Not chosen:** a live transcript while recording (the user doesn't want it; transcripts are made after the
+  meeting as before), a consent reminder (not wanted), and a watched folder or USB drive for recorder files (not
+  wanted). Phone over USB cable isn't possible without a phone app; the cable only charges.
+
+## ADR-044 — Long meetings: part-by-part notes stay; map-reduce lost
+- **Test:** `tools/compare_summary_chunking.py` on the 5 real meetings of 26-60 min (a database copy, gemma4:e4b on
+  the RTX 3070). Both methods are cut into ~2.5k-token parts so they really split, and both get the same careful
+  tail (check against the transcript, write-up). *Parts* (PIP): non-overlapping parts at speaker turns,
+  structured JSON notes per part with [mm:ss], one structured merge. *Map-reduce*:
+  overlapping character chunks (100-token overlap), a free-text summary per chunk, one structured final call.
+  Reference: the single-pass careful summary, and Kimi's where stored.
+- **Result (averages):**
+
+  | | parts | map-reduce |
+  |---|---|---|
+  | action-item recall vs. references | **0.72** | 0.17 |
+  | action-item precision (matches a reference) | **0.79** | 0.25 |
+  | key-point coverage of the meeting (5-min bins) | **0.85** | 0.30 |
+  | action items per meeting | 5.8 | 2.0 |
+  | deadlines not in the transcript | 0 | 0 |
+  | time per meeting | **104 s** | 115 s |
+
+  Map-reduce lost all action items in 2 of 5 meetings. The free-text chunk summaries drop the [mm:ss] of what was
+  said, so items can't be checked against the transcript, and commitments get folded into prose.
+- **Decision:** keep the part-by-part path (`summarize.py`). No overlap was added (not tested).
