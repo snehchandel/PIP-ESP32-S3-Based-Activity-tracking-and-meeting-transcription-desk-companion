@@ -177,3 +177,17 @@ def test_local_ca_is_name_constrained_and_covers_the_addresses(tmp_path) -> None
     assert crt.read_bytes() == before  # same addresses: kept
     ca.ensure(["192.168.1.20", "10.0.0.5"])
     assert crt.read_bytes() != before  # a new address: re-made, same CA
+
+
+def test_setup_wizard_state_and_pairing_qr(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    with TestClient(create_app(_settings(tmp_path))) as c:
+        st = c.get("/api/v1/setup").json()
+        assert st["done"] is False and st["pip"]["connected"] is False and st["kimi_key"] is False
+        assert c.put("/api/v1/setup", json={"done": True, "record_with": ["pc", "phone", "nonsense"]}).json()["done"]
+        st = c.get("/api/v1/setup").json()
+        assert st["done"] and st["record_with"] == ["pc", "phone"]
+        svg = c.get("/api/v1/apps/qr.svg", params={"text": "https://192.168.1.20:18424/phone/#pair=ABCD2345"})
+        assert svg.status_code == 200 and svg.text.startswith("<svg") and svg.headers["content-type"].startswith("image/svg")
+        key = c.post("/api/v1/apps", json={"name": "x", "scopes": ["meetings:read"]}).json()["key"]
+        assert c.get("/api/v1/apps/qr.svg", params={"text": "x"}, headers=_bearer(key)).status_code == 403  # PC only
+        assert c.get("/api/v1/setup", headers=_bearer(key)).status_code == 403

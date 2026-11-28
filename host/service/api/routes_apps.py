@@ -207,3 +207,18 @@ def ca_certificate(req: Request) -> Response:
     s.lan.ca.ensure(s.lan.status()["addresses"])
     return Response(s.lan.ca.ca_crt.read_bytes(), media_type="application/x-x509-ca-cert",
                     headers={"Content-Disposition": 'attachment; filename="PIP-this-PC.crt"'})
+
+
+@router.get("/apps/qr.svg", include_in_schema=False)
+def qr_svg(text: str) -> Response:
+    """A QR code (SVG) for the pairing link, drawn on this PC (Nayuki's encoder, vendored)."""
+    from ..vendor.qrcodegen import QrCode
+
+    if len(text) > 500:
+        raise HTTPException(422, "too long for a QR code")
+    qr = QrCode.encode_text(text, QrCode.Ecc.MEDIUM)
+    n, border = qr.get_size(), 4
+    path = "".join(f"M{x + border},{y + border}h1v1h-1z" for y in range(n) for x in range(n) if qr.get_module(x, y))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n + 2 * border} {n + 2 * border}" '
+           f'shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="{path}" fill="#000"/></svg>')
+    return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "no-store"})

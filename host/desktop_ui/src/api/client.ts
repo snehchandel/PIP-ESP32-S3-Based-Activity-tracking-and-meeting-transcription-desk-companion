@@ -1,4 +1,4 @@
-import type { Activity, AiUsage, Alarm, AwayInfo, FirmwareInfo, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
+import type { Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
 
 const BASE = "/api/v1";
 
@@ -141,7 +141,7 @@ export const api = {
   syncVault: () => req<{ written: number }>("POST", "/meetings/vault/sync"),
   cleanTranscripts: () => req<{ lines_changed: number; lines_removed: number }>("POST", "/meetings/clean-transcripts"),
   meetingSettings: () => req<MeetingSettings>("GET", "/settings/meetings"),
-  setMeetingSettings: (body: { summary_mode?: string; local_ai_model?: string; obsidian_vault?: string; obsidian_folder?: string;
+  setMeetingSettings: (body: { summary_mode?: string; local_ai_model?: string; obsidian_vault?: string; obsidian_folder?: string; summary_template?: string;
     summary_quality?: string; my_name?: string; speech_model?: string; transcript_cleanup?: boolean }) =>
     req<MeetingSettings>("PUT", "/settings/meetings", body),
   localModels: () => req<LocalModels>("GET", "/settings/local-ai/models"),
@@ -182,4 +182,40 @@ export const api = {
   setVocabulary: (words: string[]) => req<{ words: string[] }>("PUT", "/settings/vocabulary", { words }),
   forgetVoice: (id: string) => req<unknown>("DELETE", `/voices/${id}`),
   exportDiagnostics: () => req<Record<string, unknown>>("GET", "/diagnostics/export"),
+
+  // summary formats + re-transcribe
+  templates: () => req<{ templates: SummaryTemplate[]; default: string }>("GET", "/meetings/templates"),
+  saveTemplate: (t: { name: string; description: string; sections: TemplateSection[] }) =>
+    req<SummaryTemplate>("POST", "/meetings/templates", t),
+  deleteTemplate: (id: string) => req<unknown>("DELETE", `/meetings/templates/${id}`),
+  setMeetingTemplate: (id: string, template: string) =>
+    req<{ template: string; queued: boolean }>("PUT", `/meetings/${id}/template`, { template }),
+  speechModels: () => req<{ models: SpeechModelOption[]; current: string }>("GET", "/meetings/speech-models"),
+  retranscribe: (id: string, model: string | null, speakers: number | null) =>
+    req<{ queued: boolean; model: string }>("POST", `/meetings/${id}/retranscribe`, { model, speakers }),
+
+  // recording on this PC
+  recordingSources: () => req<RecordingSources>("GET", "/recording/sources"),
+  recording: () => req<RecordingNow>("GET", "/recording"),
+  startRecording: (mic: string | null, system_audio: boolean, title: string) =>
+    req<PcRecording>("POST", "/recording/start", { source: "pc", mic, system_audio, title }),
+  pauseRecording: (resume = false) => req<PcRecording>("POST", resume ? "/recording/resume" : "/recording/pause"),
+  stopRecording: () => req<{ meeting_id: string }>("POST", "/recording/stop"),
+  micLevel: (mic: string | null) => req<MicLevel>("GET", `/recording/level${mic ? `?mic=${encodeURIComponent(mic)}` : ""}`),
+
+  // connected apps and phones
+  apps: () => req<AppsInfo>("GET", "/apps"),
+  addApp: (name: string, scopes: string[]) => req<{ app: ConnectedApp; key: string }>("POST", "/apps", { name, scopes }),
+  setAppScopes: (id: string, scopes: string[]) => req<ConnectedApp>("PATCH", `/apps/${id}`, { scopes }),
+  removeApp: (id: string) => req<unknown>("DELETE", `/apps/${id}`),
+  pairCode: (name: string, kind: "phone" | "app", scopes?: string[]) =>
+    req<PairCode>("POST", "/apps/pair-code", { name, kind, scopes: scopes ?? null }),
+  setLan: (enabled: boolean) => req<LanStatus>("PUT", "/apps/lan", { enabled }),
+  addWebhook: (url: string, events: string[], app_id: string | null) =>
+    req<Webhook>("POST", "/apps/webhooks", { url, events, app_id }),
+  removeWebhook: (id: string) => req<unknown>("DELETE", `/apps/webhooks/${id}`),
+  mcpConfig: () => req<McpConfig>("GET", "/apps/mcp-config"),
+  qrUrl: (text: string) => `${BASE}/apps/qr.svg?text=${encodeURIComponent(text)}`,
+  setup: () => req<SetupStatus>("GET", "/setup"),
+  saveSetup: (done: boolean, record_with?: string[]) => req<{ done: boolean }>("PUT", "/setup", { done, record_with: record_with ?? null }),
 };

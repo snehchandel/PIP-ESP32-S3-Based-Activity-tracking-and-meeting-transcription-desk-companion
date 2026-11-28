@@ -3,6 +3,7 @@
 The key is write-only over the API: responses only ever reveal whether it is set and its last 4 chars."""
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -281,3 +282,33 @@ def weather(req: Request) -> dict[str, Any]:
 def dismiss_error(req: Request) -> dict[str, bool]:
     svc(req).manager.clear_error()
     return {"dismissed": True}
+
+
+# ---- first-run setup (the app's onboarding wizard) --------------------------------------------------------------
+class SetupIn(BaseModel):
+    done: bool = True
+    record_with: list[str] | None = None  # "pip", "pc", "phone": what the user said they record meetings with
+
+
+@router.get("/setup")
+async def setup_status(req: Request) -> dict[str, Any]:
+    """What the setup wizard needs to know: whether it ran, and what is ready (PIP, Wi-Fi, AI on this PC, Kimi)."""
+    s = svc(req)
+    p = s.settings.prefs()
+    local = await asyncio.to_thread(s.local_ai.status)
+    net = p.get("device_net") or {}
+    return {"done": bool(p.get("onboarding_done")), "record_with": p.get("record_with") or [],
+            "pip": {"connected": bool(s.link.linked), "transport": s.link.transport_kind,
+                    "wifi": bool(net.get("ssid") or net.get("ip"))},
+            "local_ai": {k: local.get(k) for k in ("running", "model", "model_ready", "pull")},
+            "kimi_key": bool(s.settings.api_key()), "my_name": str(p.get("my_name") or ""),
+            "apps": len(s.apps.list())}
+
+
+@router.put("/setup")
+def setup_save(body: SetupIn, req: Request) -> dict[str, Any]:
+    s = svc(req)
+    if body.record_with is not None:
+        s.settings.save_prefs(record_with=[x for x in body.record_with if x in ("pip", "pc", "phone")])
+    s.settings.save_prefs(onboarding_done=body.done)
+    return {"done": body.done}

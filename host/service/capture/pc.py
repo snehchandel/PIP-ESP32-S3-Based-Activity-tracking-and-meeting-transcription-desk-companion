@@ -262,3 +262,24 @@ def channel_of(tracks: Path, start_s: float, end_s: float) -> str | None:
     st = raw.reshape(-1, 2).astype(np.float32) / 32768
     mic, pc = np.sqrt(np.mean(st[:, 0] ** 2)), np.sqrt(np.mean(st[:, 1] ** 2))
     return "call" if pc > mic * 1.2 else "room"
+
+
+def level_check(mic: str | None = None, seconds: float = 1.5) -> dict[str, Any]:
+    """Listen to a microphone for a moment (nothing is stored): its name and loudness, so the app can show whether
+    the right one is live before a meeting starts."""
+    sc = _sc()
+    dev = None
+    if mic:
+        try:
+            dev = sc.get_microphone(mic)
+        except Exception:
+            dev = None
+    dev = dev or sc.default_microphone()
+    with dev.recorder(samplerate=SR, channels=1, blocksize=BLOCK) as rec:
+        x = rec.record(numframes=int(SR * max(0.3, min(seconds, 5.0))))
+    x = x[:, 0] if x.ndim == 2 else x
+    rms = float(np.sqrt(np.mean(x * x))) if len(x) else 0.0
+    peak = float(np.max(np.abs(x))) if len(x) else 0.0
+    verdict = "silent" if rms < SILENT_RMS else "quiet" if rms < 0.01 else "good"
+    return {"name": dev.name, "rms": round(rms, 5), "peak": round(peak, 4), "verdict": verdict,
+            "bluetooth": looks_bluetooth(dev.name)}

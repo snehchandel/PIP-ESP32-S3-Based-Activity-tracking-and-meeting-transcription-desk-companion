@@ -32,13 +32,14 @@ export interface ActionItem {
 export interface MeetingSummary {
   title: string; summary: string; decisions: string[]; action_items: ActionItem[]; topics?: string[];
   key_points?: string[]; outcome?: string;
+  template?: string; template_name?: string; sections?: SummarySection[]; template_error?: string;
 }
 export type SummaryStatus = "NONE" | "QUEUED" | "SUMMARIZING" | "READY" | "FAILED";
 export interface Meeting {
   id: string; title: string; started_at: string; ended_at: string | null; duration_s: number; timezone: string;
-  status: MeetingStatus; source: "DEVICE" | "IMPORT"; progress: number; error: string | null; notes: string | null;
+  status: MeetingStatus; source: "DEVICE" | "IMPORT" | "PC" | "PHONE" | "APP"; progress: number; error: string | null; notes: string | null;
   gaps_s: number; summary_status: SummaryStatus; summary_engine: string | null; summary_error: string | null;
-  vault_note: string | null; archived?: number;
+  vault_note: string | null; archived?: number; summary_template?: string | null; speech_model?: string | null;
 }
 export interface MeetingListItem extends Meeting { has_summary: boolean; speaker_names: string[]; segment_count: number }
 export interface MeetingList {
@@ -94,7 +95,7 @@ export interface MeetingSettings {
   obsidian: { vault: string; folder: string; enabled: boolean; detected: string[] };
   summary_quality: "careful" | "fast"; my_name: string; my_name_set: boolean;
   speech_model: string; speech_model_active: string; speech_models: string[]; gpu_speech: boolean;
-  transcript_cleanup: boolean;
+  transcript_cleanup: boolean; summary_template: string;
 }
 export interface VoiceProfile { id: string; name: string; samples: number; updated_at: string }
 export interface Reminder { id: string; title: string; due_utc: string; timezone: string; done: number }
@@ -204,4 +205,43 @@ export interface Place { name: string; admin1: string; country: string; latitude
 export interface WeatherInfo {
   out_temp_c10?: number; out_hum?: number; out_code?: number; place?: string; updated?: string;
   location: Partial<Place>; error: string;
+}
+
+// ---- summary formats, re-transcribe (meetings/templates.py) -------------------------------------------------------
+export interface TemplateSection { title: string; instruction: string; format: "paragraph" | "list" }
+export interface SummaryTemplate { id: string; name: string; description: string; sections: TemplateSection[]; builtin: boolean }
+export interface SummarySection { title: string; format: "paragraph" | "list"; content: string | string[] }
+export interface SpeechModelOption { id: string; name: string; languages: string }
+
+// ---- recording on this PC / phones (capture/) ---------------------------------------------------------------------
+export interface MicOption { id: string; name: string; default: boolean; bluetooth: boolean }
+export interface PcRecording {
+  active: boolean; meeting_id?: string; paused?: boolean; seconds?: number; warning?: string;
+  mic?: { name: string; level: number; bluetooth: boolean; error: string };
+  pc_sound?: { on: boolean; level: number; error: string };
+}
+export interface StreamRecording { active: boolean; meeting_id: string; name: string; seconds: number; paused: boolean; connected: boolean; error: string }
+export interface RecordingNow { pc: PcRecording; streams: StreamRecording[]; pip: { id: string; title: string; recorded_s?: number }[] }
+export interface RecordingSources {
+  microphones: MicOption[]; pc_sound: { available: boolean; name: string; bluetooth: boolean }; error?: string;
+  pip: { connected: boolean; how: string }; recording: RecordingNow;
+}
+
+// ---- connected apps (access/) ----------------------------------------------------------------------------------------
+export interface ConnectedApp { id: string; name: string; kind: "app" | "phone"; prefix: string; scopes: string[];
+  created_at: string; last_used_at: string | null; last_ip: string | null }
+export interface Webhook { id: string; app_id: string | null; url: string; events: string[]; created_at: string;
+  last_at: string | null; last_status: number | null; last_error: string | null; secret?: string }
+export interface LanStatus { enabled: boolean; port: number; addresses: string[]; hostname: string; urls: string[]; error: string }
+export interface AppsInfo { apps: ConnectedApp[]; scopes: Record<string, string>; phone_scopes: string[];
+  events: Record<string, string>; webhooks: Webhook[]; lan: LanStatus }
+export interface PairCode { code: string; expires_in: number; scopes: string[]; links: string[]; lan: LanStatus }
+export interface McpConfig { url: string; stdio: { command: string; args: string[] }; claude_desktop: unknown;
+  claude_code: string; generic_http: unknown }
+export interface MicLevel { name: string; rms: number; peak: number; verdict: "silent" | "quiet" | "good"; bluetooth: boolean }
+export interface SetupStatus {
+  done: boolean; record_with: string[];
+  pip: { connected: boolean; transport: string; wifi: boolean };
+  local_ai: { running: boolean; model: string; model_ready: boolean; pull: { active: boolean; model: string; status: string; error: string } };
+  kimi_key: boolean; my_name: string; apps: number;
 }

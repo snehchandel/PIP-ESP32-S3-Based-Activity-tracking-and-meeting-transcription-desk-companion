@@ -1,0 +1,17 @@
+{
+  "name": "PIP",
+  "short_name": "PIP",
+  "description": "Record meetings on your phone; your PC transcribes and summarises them.",
+  "start_url": "/phone/",
+  "scope": "/phone/",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#f6f1e7",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}],
+  "share_target": {
+    "action": "/phone/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {"files": [{"name": "audio", "accept": ["audio/*", "video/*", ".m4a", ".mp3", ".wav", ".ogg", ".aac"]}]}
+  }
+}

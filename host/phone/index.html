@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f1e7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>PIP on your phone</title>
+<style>
+  :root { --paper:#f6f1e7; --paper2:#ece4d4; --ink:#2b2622; --muted:#7a6f63; --amber:#e0a33b; --red:#c0392b; --line:#ddd2bf; --sage:#5d8a6a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--paper); color:var(--ink);
+         padding: max(16px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); }
+  main { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 4px 0 2px; letter-spacing: -0.01em; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 26px 0 8px; }
+  p { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .card { background: #fffaf1; border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-top: 12px; }
+  button, .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius: 999px; font: inherit; font-weight: 700;
+           padding: 14px 20px; background: var(--paper2); color: var(--ink); text-decoration:none; cursor:pointer; }
+  button:disabled { opacity: .45; }
+  .primary { background: var(--ink); color: var(--paper); }
+  .rec { background: var(--red); color: #fff; width: 100%; font-size: 20px; padding: 20px; }
+  .row { display:flex; gap:10px; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  input[type=text] { width:100%; font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background:#fff; }
+  .timer { font-size: 54px; font-weight: 800; font-variant-numeric: tabular-nums; text-align:center; margin: 6px 0; }
+  .meter { height: 10px; border-radius: 999px; background: var(--paper2); overflow: hidden; }
+  .meter > div { height:100%; width:0; background: var(--sage); transition: width .1s; }
+  .status { font-size: 15px; text-align:center; min-height: 1.4em; }
+  .err { color: var(--red); }
+  .ok { color: var(--sage); }
+  ol { padding-left: 20px; } li { margin: 4px 0; }
+  .hidden { display: none !important; }
+  progress { width: 100%; }
+  details summary { cursor: pointer; font-weight: 700; }
+  code { background: var(--paper2); padding: 1px 5px; border-radius: 6px; font-size: 14px; word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PIP on your phone</h1>
+  <p class="muted" id="who">Record a meeting here; your PC transcribes and summarises it. Nothing goes to the cloud.</p>
+
+  <!-- not paired yet -->
+  <section id="pairing" class="hidden">
+    <div class="card">
+      <p><b>Connect this phone to PIP</b></p>
+      <p class="muted">On your PC: <b>PIP › Settings › Connected apps › Connect a phone</b>, then scan the QR code — or type the code here.</p>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="code" placeholder="ABCD-2345" autocomplete="one-time-code" autocapitalize="characters">
+      </div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="pairBtn">Connect</button></div>
+      <p class="status" id="pairStatus"></p>
+    </div>
+  </section>
+
+  <!-- paired -->
+  <section id="app" class="hidden">
+    <h2>Record a meeting</h2>
+    <div class="card">
+      <input type="text" id="title" placeholder="What is it? (optional)">
+      <div class="timer" id="timer">0:00</div>
+      <div class="meter" aria-hidden="true"><div id="level"></div></div>
+      <p class="status" id="recStatus">Keep this page open with the screen on while you record.</p>
+      <div style="margin-top:10px"><button class="rec" id="recBtn">● Start recording</button></div>
+      <div class="row hidden" id="recCtl" style="margin-top:10px">
+        <button id="pauseBtn">Pause</button>
+        <button class="primary" id="stopBtn">■ Stop and send</button>
+      </div>
+    </div>
+
+    <h2>Send a recording</h2>
+    <div class="card">
+      <p class="muted">Recorded with Voice Memos, Recorder or another app? Send the file to PIP.</p>
+      <div class="row" style="margin-top:8px"><label class="btn primary">Choose a file<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.webm,.aac,.mp4" hidden></label></div>
+      <progress id="upProg" class="hidden" max="1" value="0"></progress>
+      <p class="status" id="upStatus"></p>
+    </div>
+
+    <h2>Recent meetings</h2>
+    <div class="card" id="recent"><p class="muted">Loading…</p></div>
+
+    <h2>Send from other apps</h2>
+    <div class="card">
+      <details><summary>iPhone: a "Send to PIP" shortcut</summary>
+        <ol class="muted">
+          <li>Open <b>Shortcuts</b> › <b>+</b> › name it <b>Send to PIP</b>.</li>
+          <li>Tap <b>ⓘ</b> › turn on <b>Show in Share Sheet</b>, accept <b>Media</b> and <b>Files</b>.</li>
+          <li>Add the action <b>Get Contents of URL</b>: URL <code id="scUrl"></code>, Method <b>POST</b>,
+              Headers: <code>Authorization</code> = <code id="scKey">(shown after connecting)</code>, Request Body <b>File</b> = <b>Shortcut Input</b>.</li>
+          <li>Now in Voice Memos: <b>Share › Send to PIP</b>.</li>
+        </ol>
+      </details>
+      <details style="margin-top:10px"><summary>Android: add PIP to the share menu</summary>
+        <p class="muted">In Chrome: <b>⋮ › Add to Home screen</b> (or <b>Install app</b>). PIP then shows up when you share an audio file from Recorder or Files.</p>
+      </details>
+    </div>
+
+    <h2>This phone</h2>
+    <div class="card">
+      <p class="muted" id="pcAddr"></p>
+      <div class="row" style="margin-top:8px"><button id="forget">Disconnect this phone</button></div>
+    </div>
+  </section>
+
+  <section id="tls" class="card hidden">
+    <p><b>One more step: trust your PC</b></p>
+    <p class="muted">Your browser only lets this page use the microphone over a trusted connection. Install PIP's certificate once:</p>
+    <p><a class="btn primary" href="pip-ca.crt">Download the certificate</a></p>
+    <ol class="muted">
+      <li><b>iPhone:</b> Settings › Profile Downloaded › Install, then Settings › General › About › Certificate Trust Settings › turn on "PIP on …".</li>
+      <li><b>Android:</b> Settings › Security › Encryption &amp; credentials › Install a certificate › CA certificate.</li>
+    </ol>
+    <p class="muted">Then reopen this page. (You can still send files without this.)</p>
+  </section>
+</main>
+<script src="phone.js"></script>
+</body>
+</html>

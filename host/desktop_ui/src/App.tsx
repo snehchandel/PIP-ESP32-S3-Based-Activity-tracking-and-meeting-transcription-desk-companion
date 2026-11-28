@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api/client";
 import { useLive } from "./api/live";
 import { AppShell, NAV } from "./components/AppShell";
+import { Onboarding } from "./components/Onboarding";
 import AlarmsView from "./views/AlarmsView";
 import CalendarView from "./views/CalendarView";
 import DeviceView from "./views/DeviceView";
@@ -20,10 +21,18 @@ function isTyping(t: EventTarget | null): boolean {
 export default function App() {
   const nav = useNavigate();
   const { state, run } = useLive();
+  const [setup, setSetup] = useState<"unknown" | "show" | "done">("unknown");
+  useEffect(() => { // first run: the setup wizard (Settings can start it again)
+    void api.setup().then((s) => setSetup(s.done ? "done" : "show")).catch(() => setSetup("done"));
+    const again = () => setSetup("show");
+    window.addEventListener("pip:setup", again);
+    return () => window.removeEventListener("pip:setup", again);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      if (setup === "show") return;
       const idx = Number(e.key) - 1;
       if (idx >= 0 && idx < NAV.length) {
         nav(NAV[idx].to);
@@ -41,10 +50,11 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [nav, run, state?.timer.state, state?.active_step_id]);
+  }, [nav, run, state?.timer.state, state?.active_step_id, setup]);
 
   return (
     <AppShell>
+      {setup === "show" && <Onboarding onFinish={() => setSetup("done")} />}
       <Routes>
         <Route path="/" element={<TodayView />} />
         <Route path="/calendar" element={<CalendarView />} />

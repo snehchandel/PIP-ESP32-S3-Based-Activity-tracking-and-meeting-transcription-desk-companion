@@ -205,6 +205,8 @@ class DesktopApp:
         self.quitting = False
         self.restart_after = False
         self.url = ""
+        self.svcs: Any = None
+        self.tray: Any = None
 
     # service
     def start_service(self) -> bool:
@@ -237,6 +239,7 @@ class DesktopApp:
             message_box(f"PIP's service did not start. Details are in\n{paths.logs_dir() / 'pip.log'}", error=True)
             return False
         svcs = app.state.services
+        self.svcs = svcs
         svcs.restart_app = self.restart
         if self.install_gpu and not svcs.gpu_pack.installed():
             svcs.gpu_pack.start()
@@ -264,8 +267,34 @@ class DesktopApp:
     def start_tray(self) -> None:
         import pystray
 
+        def rec() -> Any:
+            return self.svcs.pc_recorder if self.svcs is not None else None
+
+        def record(*_: Any) -> None:  # a meeting on this PC: the default microphone + the PC's sound
+            r = rec()
+            if r is None:
+                return
+            try:
+                if r.active:
+                    r.stop()
+                else:
+                    r.start(None, True, "")
+            except Exception as e:
+                message_box(f"PIP couldn't record on this PC: {e}", error=True)
+            self.tray.update_menu()
+
+        def pause(*_: Any) -> None:
+            r = rec()
+            if r is not None and r.active:
+                r.pause(not r.paused)
+                self.tray.update_menu()
+
         menu = pystray.Menu(
             pystray.MenuItem("Open PIP", lambda *_: self.show(), default=True),
+            pystray.MenuItem(lambda _: "Stop recording" if (rec() and rec().active) else "Record a meeting on this PC", record),
+            pystray.MenuItem(lambda _: "Resume recording" if (rec() and rec().paused) else "Pause recording", pause,
+                             visible=lambda _: bool(rec() and rec().active)),
+            pystray.Menu.SEPARATOR,
             pystray.MenuItem("Start with Windows", lambda *_: (set_autostart(not STARTUP.exists()), self.tray.update_menu()),
                              checked=lambda _: STARTUP.exists()),
             pystray.Menu.SEPARATOR,
@@ -273,6 +302,20 @@ class DesktopApp:
         )
         self.tray = pystray.Icon("pip", icon_image(), APP_NAME, menu)
         threading.Thread(target=self.tray.run, name="pip-tray", daemon=True).start()
+
+        def follow() -> None:  # a recording started or stopped in the app: the tray menu follows
+            seen = None
+            while not self.quitting:
+                r = rec()
+                now = (r.active, r.paused) if r is not None else None
+                if now != seen:
+                    seen = now
+                    try:
+                        self.tray.update_menu()
+                    except Exception:  # tray not up yet
+                        seen = None
+                time.sleep(1.5)
+        threading.Thread(target=follow, name="pip-tray-rec", daemon=True).start()
 
     def quit(self) -> None:
         self.quitting = True

@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from ..capture.pc import list_sources
+from ..capture.pc import level_check, list_sources
 from .routes_core import svc
 
 router = APIRouter(prefix="/api/v1")
@@ -36,6 +36,17 @@ def _now(req: Request) -> dict[str, Any]:
     s = svc(req)
     return {"pc": s.pc_recorder.status(), "streams": s.streams.all(),
             "pip": [m for m in s.meetings.recording() if m.get("source") == "DEVICE"]}
+
+
+@router.get("/recording/level")
+async def mic_level(req: Request, mic: str | None = None, seconds: float = 1.5) -> dict[str, Any]:
+    """Listen to a microphone for ~1.5 s (nothing is kept) and say how loud it is: "silent", "quiet" or "good"."""
+    if svc(req).pc_recorder.active:
+        raise HTTPException(409, "a recording is running - its levels are in /recording")
+    try:
+        return await asyncio.to_thread(level_check, mic, seconds)
+    except Exception as e:
+        raise HTTPException(503, f"Couldn't open that microphone: {e}") from e
 
 
 @router.get("/recording")
