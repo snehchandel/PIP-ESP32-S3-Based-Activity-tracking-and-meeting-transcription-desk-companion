@@ -116,7 +116,7 @@ Open `wss://<PC>:18424/ws/record?key=pip_…`, then:
    `{"type": "stopped", "meeting_id": …}`, and the meeting is transcribed and summarised.
 
 If the connection drops, open it again and send `{"type": "resume_meeting", "meeting_id": "m_…"}`. The audio
-carries on in the same meeting (the gap stays silent). A meeting left with no audio for 5 minutes is closed and
+carries on in the same meeting. A meeting left with no audio for 3 minutes is closed and
 transcribed.
 
 ---

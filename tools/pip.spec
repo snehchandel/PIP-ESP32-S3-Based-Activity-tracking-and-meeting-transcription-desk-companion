@@ -14,12 +14,13 @@ VERSION = os.environ.get("PIP_APP_VERSION", "0.0.0")
 datas = [
     (str(HOST / "desktop_ui" / "dist"), "ui"),
     (str(HOST / "service" / "storage" / "migrations"), "service/storage/migrations"),
+    (str(HOST / "phone"), "phone"),  # the phone page served at /phone (ADR-043)
     (str(ROOT / "tools" / "pip.ico"), "."),
 ]
 fw = ROOT / "firmware" / "build" / "pip_firmware.bin"
 if fw.exists():
     datas.append((str(fw), "firmware"))
-for pkg in ("faster_whisper", "piper", "tzdata", "webview", "onnx_asr"):  # onnx_asr: its mel front-ends (.onnx)
+for pkg in ("faster_whisper", "piper", "tzdata", "webview", "onnx_asr", "soundcard"):  # soundcard: its cffi headers  # onnx_asr: its mel front-ends (.onnx)
     datas += collect_data_files(pkg)
 
 binaries = collect_dynamic_libs("ctranslate2") + collect_dynamic_libs("onnxruntime")
@@ -29,6 +30,7 @@ hiddenimports = (
     + collect_submodules("uvicorn")
     + collect_submodules("webview.platforms", filter=lambda n: n.endswith(("winforms", "edgechromium", "mshtml")))
     + collect_submodules("onnx_asr") + collect_submodules("truststore")
+    + collect_submodules("mcp") + collect_submodules("soundcard") + collect_submodules("sse_starlette")  # ADR-042/043
     + ["pystray._win32", "keyring.backends.Windows", "clr", "websockets", "httptools", "watchfiles"]
 )
 

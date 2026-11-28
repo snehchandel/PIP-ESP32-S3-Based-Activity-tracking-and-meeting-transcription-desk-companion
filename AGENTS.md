@@ -15,7 +15,8 @@ ES8311 speaker codec, PCF85063 RTC, SHTC3 temperature/humidity sensor and a Li-i
 **host service** (Python/FastAPI) and the **companion app** (React, served by the host), packaged together as
 **PIP.exe** (installer, own WebView2 window + tray, ADR-034) or run from the repository by `tools/pip_tray.pyw`.
 
-The user brain-dumps by voice or text → **Kimi** (Moonshot API) turns it into one focus task of small steps,
+Meetings can be recorded on PIP, on the PC (any microphone + the PC's own sound) or with a phone, and other
+people's apps and AI assistants can connect through a keyed API and MCP (ADR-042/043). The user brain-dumps by voice or text → **Kimi** (Moonshot API) turns it into one focus task of small steps,
 parked tangents, alarms and reminders → PIP shows one step at a time with a timer, an animated robot mascot,
 today's calendar, weather and alarms (including spoken wake-up alarms).
 
@@ -63,8 +64,11 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 | Path | What lives there |
 |---|---|
 | `host/service/meetings/` | Meeting recorder/transcriber + the one worker that also runs summaries (`service.py`), speaker detection + remembered voices (`diarize.py`: neural voiceprints clustered by NME-SC, MFCC fallback) and the voiceprint model (`voice_embed.py`: CAM++ via onnxruntime, numpy front-ends, ADR-038), storage + FTS5 search index (`store.py`), exports md/txt/srt/json (`export.py`), local AI client for Ollama (`local_ai.py`) + the model catalog matched to the PC's GPU/RAM (`models.py`), summaries (`summarize.py`: one pass up to ~1 h; careful mode = think + scan + check + write-up), summaries by another AI agent (`handoff.py`: transcript + prompt out, Markdown reply parsed back in, ADR-036), deadline words -> dates (`due.py`), action-item triage + calendar items (`actions.py`), Obsidian vault writer (`obsidian.py`), questions by retrieval (`ask.py`). Recordings: `data/meetings/<id>.wav`. |
-| `firmware/main/` | ESP-IDF app. `app_main.c` = FreeRTOS wiring (tasks, adapters, link routing). `app_controller.c/.h`, `app_gestures.c`, `app_frames.c`, `app_report.c` = **portable** state coordinator (also compiled into the simulator and C tests). `dev_config.c` (NVS settings), `net_link.c` (Wi-Fi + TCP server + mDNS + HMAC auth), `dev_ota.c` (firmware updates), `dev_wake.c` (wake word) are ESP-only. |
-| `firmware/components/ui_core/` | 1-bit renderer: primitives (`ui_draw*.c`), fonts (`fonts_gen.c`, generated), icons, header/bar chrome (`ui_chrome.c`), screens (`ui_screens_a/b/c.c`), PIP rig drawing (`ui_mascot.c`), props (`ui_props.c`), slide transitions (`ui_slide.c`), animated weather icons (`ui_weather.c`), layout constants (`include/ui_layout.h`), the UI model (`include/ui_model.h`). |
+| `host/service/access/` | Connected apps (ADR-042): keys + permissions + pairing codes (`apps.py`), one ASGI guard for every route (`guard.py`: local Host/Origin checks, key scopes, other machines key-only), the HTTPS home-network listener with a name-constrained local CA (`lan.py`, port 18424), signed webhooks (`webhooks.py`). Routes: `api/routes_apps.py`. MCP server: `mcp_server.py` (tools call the REST API; `/mcp` + stdio via `mcp_stdio.py` / `PIP.exe --mcp` / `tools/pip_mcp.py`). Guide for app builders: `docs/API.md`. |
+| `host/service/capture/` | Recording without the board (ADR-043): `pc.py` (any Windows mic + WASAPI loopback, wall-clock mixer, `<id>.tracks.raw` keeps room and call apart for speaker detection), `stream.py` (phones/apps over `WS /ws/record`: PCM16 or WebM/Ogg/MP4 via PyAV). Routes: `api/routes_recording.py`. Phone page: `host/phone/` (served at `/phone`). Wi-Fi pairing client: `device/pair.py` (ADR-045). |
+| `host/service/meetings/templates.py` | Summary formats: PIP standard (default) + 7 built-ins + the user's own (`<data>/templates/*.json`); a template step adds sections after the standard pipeline. Re-transcribe: `MeetingService.retranscribe` (model per meeting, names carried over). |
+| `firmware/main/` | ESP-IDF app. `app_main.c` = FreeRTOS wiring (tasks, adapters, link routing). `app_controller.c/.h`, `app_gestures.c`, `app_frames.c`, `app_report.c` = **portable** state coordinator (also compiled into the simulator and C tests). `dev_config.c` (NVS settings), `net_link.c` (Wi-Fi + TCP server + mDNS + HMAC auth), `dev_ota.c` (firmware updates), `dev_wake.c` (wake word), `dev_portal.c` (setup hotspot page + DNS, ADR-045) are ESP-only. |
+| `firmware/components/ui_core/` | 1-bit renderer: primitives (`ui_draw*.c`), fonts (`fonts_gen.c`, generated), icons, header/bar chrome (`ui_chrome.c`), screens (`ui_screens_a/b/c/d.c`; `d` = setup + QR codes via vendored `qrcodegen.c`), PIP rig drawing (`ui_mascot.c`), props (`ui_props.c`), slide transitions (`ui_slide.c`), animated weather icons (`ui_weather.c`), layout constants (`include/ui_layout.h`), the UI model (`include/ui_model.h`). |
 | `firmware/components/mascot_renderer/` | PIP rig geometry + scene engine (`mascot.c`) and choreography (`mascot_acts.c`): per-screen act libraries, 2-hour no-repeat history, reactions. Pure C, no drawing. |
 | `firmware/components/usb_protocol/` | Wire protocol v1 (framing, CRC, parser, payload structs) + `json_mini` (tiny JSON reader with escape decoding). |
 | other components | `usb_transport` (USB Serial/JTAG), `rlcd_display`, `audio_codec`, `rtc_calendar` (PCF85063 + SHTC3), `battery_monitor`, `button_gestures`, `local_timer`, `board_pins`. |
@@ -92,7 +96,7 @@ dependencies** — it is compiled into `sim_rlcd` and the C tests with `-Wall -W
 device-frame interceptor in `app_main.c` (`device_frame()` handles DEVICE_CONFIG / OTA_* / WAKE_TEST).
 
 **Screens** (`ui_render.c` → `ui_screen_for()`): idle "Let's Focus", listening, thinking, focus running, paused,
-break, step done, today's calendar, alarm, confirm time, sleep, voice picker, error, meeting (14 in all). Focus and
+break, step done, today's calendar, alarm, confirm time, sleep, voice picker, error, meeting, setup (15 in all). Focus and
 paused draw a shrinking time pie in the stage corner; the device chimes "5 minutes left" / "Time to wrap up" itself. Layout: header 0–34 px
 (24 px bold clock, alarm, indoor and animated outdoor weather; **no link status in the header** — it is in the
 bottom bar), PIP stage column x 4–147 (home spot `STAGE_CX/STAGE_FY`, a plain floor line — no isometric tile),
@@ -193,6 +197,7 @@ on 20 ms idle with a partial frame.
 | 0x14 PLAY_CHIME, 0x15 ALARM_TRIGGER, 0x16 CALENDAR_SYNC | host→dev | chime id / alarm JSON / today's agenda (8 items) + alarms |
 | 0x17 DEVICE_CONFIG | host→dev | JSON `{"wifi":{"ssid","password"},"wifi_forget","wifi_clear","token":"hex64","wake":{"enabled","word"},"remote":{"host","port","tls"}}` |
 | 0x18 AUTH_RESPONSE | ⇄ | HMAC-SHA256(token, nonce); away link: + PC nonce (48 B), then PIP's proof back (32 B) |
+| 0x19–0x1C PAIR_REQUEST/CHALLENGE/CONFIRM/RESULT | ⇄ | Wi-Fi pairing with the code on PIP's setup screen (ADR-045): X25519 + code-keyed HMAC tags, token under AES-GCM; before authentication, only while PIP shows a code |
 | 0x20–0x22 OTA_BEGIN/DATA/END | host→dev | firmware update (ACK each) |
 | 0x23 WAKE_TEST | host→dev | PCM fed straight into the wake detector (self-test) |
 | 0xE0 SIM_INPUT | host→sim | simulator-only button injection |
@@ -270,7 +275,7 @@ on 20 ms idle with a partial frame.
   Kimi model, preferences), ai (usage, budget, prices), weather, device (diagnostics, framebuffer.png, network,
   wifi, wake, wake/test, simulate-button), firmware (status, upload, update), error/dismiss, diagnostics/export.
   WebSocket: `/ws/events`.
-- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–010). Add a new
+- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–012). Add a new
   numbered file; never edit an applied one.
 
 ---
@@ -284,11 +289,11 @@ on 20 ms idle with a partial frame.
 # Host C build (portable core, simulator, C tests) - cmake/ninja from the ESP-IDF tools dir
 $b="$env:USERPROFILE\.espressif\tools\cmake\3.30.2\bin"; $env:PATH="$b;$env:USERPROFILE\.espressif\tools\ninja\1.12.1;$env:PATH"
 cmake --build build/host; ctest --test-dir build/host
-# Screens: render all 13, then the pixel/layout gate (update goldens only after looking at the renders)
+# Screens: render all 15, then the pixel/layout gate (update goldens only after looking at the renders)
 build\host\sim_rlcd.exe --render-all artifacts/rlcd; .venv\Scripts\python tools\verify_rlcd.py --strict
 # Desktop app
 cd host/desktop_ui; npx tsc --noEmit -p .; npx eslint src; npm run build; cd ../..
-.venv\Scripts\python tools\verify_desktop_ui.py     # 15 views + 6 end-to-end flows against the simulator
+.venv\Scripts\python tools\verify_desktop_ui.py     # 17 views + end-to-end flows against the simulator (setup wizard pre-dismissed)
 .venv\Scripts\python tools\check_guardrails.py --skip-builds
 # Firmware (ESP-IDF 5.5.5 at C:\esp\esp-idf-v5.5.5). NOTE: idf.ps1 changes the current directory - use absolute paths after it.
 .\tools\idf.ps1 build
@@ -421,6 +426,17 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   `sim_rlcd --bench 120` hashes 33,600 frames, unchanged (`6569ba8a04e18f56`). Idle on hardware: ~19.4 FPS,
   render 8.6 ms, convert 2.7 ms, lock max 10 ms (UI CPU ~22 % of core 1, was ~65 %). Next: SPI 12 ms is now the
   largest part (20 MHz untested), then a cached page (PIP alone is ~20 % of the idle render).
+- Firmware 1.9.1 (ADR-045: Set up PIP menu, Wi-Fi hotspot + QR + captive page, WPS, pairing a PC over Wi-Fi)
+  on hardware via in-app OTA over USB (1.9.0 on ota_0, then 1.9.1 on ota_1): reset SW, Wi-Fi up, ~19 FPS, 0 dropped
+  audio chunks, idle heap 33.8 KB (1.9.0 with static portal buffers: 29.9 KB, under the line). **Not yet on
+  hardware:** the hotspot page from a real phone, WPS with a real router, pairing a second PC - they need button
+  presses on the board. The setup QR decodes to the hotspot credentials (OpenCV on the render).
+- Connected apps / MCP / phones / PC recording (ADR-042/043): unit tests (keys, guard, pairing, webhooks, MCP tools,
+  PC capture with a test source, phone stream PCM + WebM), real capture checked on this PC (built-in mic + loopback,
+  2.7 s in 3 s, both tracks). **Not yet:** a real iPhone/Android recording through the phone page (needs the
+  certificate installed on a phone), a real Teams call through loopback, the packaged PIP.exe rebuilt with
+  mcp/soundcard (spec updated).
+- Long-meeting summaries: part-by-part notes beat map-reduce on 5 real meetings (ADR-044).
 - Wake word: stock Espressif words only; a custom "Hey PIP" needs a trained model (paid service) or a PC-side
   detector (rejected by the user in favour of on-device privacy).
 - Four old ruff findings in tests (SIM117 ×2, RUF015, RUF059) are pre-existing and harmless.

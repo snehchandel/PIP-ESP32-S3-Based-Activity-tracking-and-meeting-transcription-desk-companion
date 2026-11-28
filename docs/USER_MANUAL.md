@@ -17,6 +17,10 @@ two buttons (**KEY** on the side, **BOOT** next to it), a microphone and a speak
 PIP Companion is installed with **PIP-Setup-<version>.exe**. Your tasks, settings, voices and meetings are kept
 in `%LOCALAPPDATA%\PIP` and survive uninstalling and updating (to update, install the new version over the old).
 
+The first time it opens, PIP Companion walks you through a short **setup** (about 3 minutes, every step can be
+skipped): how you'll record meetings, your name, a microphone check, the AI on this PC, PIP and your phone. Run it
+again any time from **Settings → System → Run the setup again**.
+
 Starting from a terminal, restarting, and checking that it runs: see **9. Starting, restarting and checking the
 host**.
 
@@ -63,7 +67,7 @@ host**.
 | **KEY double-click** | Show today's agenda / go back. On an alarm: dismiss. |
 | **KEY hold** | Leave a voice message: first pick what it's about, then hold again to talk (see 4). Needs the PC. |
 | **BOOT click** | Mark the current step done. On "Step Done!": take a 5-min break. On a question: confirm. |
-| **BOOT hold 1.2 s** | **Cut the step in half** when it feels too big. Nothing is lost — the rest becomes the next step. |
+| **BOOT hold 1.2 s** | **Cut the step in half** when it feels too big. Nothing is lost — the rest becomes the next step. On the home screen with no step: open **Set up PIP** (Wi-Fi with your phone, WPS, pair a PC — see 6a). |
 | **BOOT double-click** | **Park the task for later.** It moves to Parked tangents with its steps and the time left; Resume it from the app any time. Needs the PC. |
 | **KEY hold (while recording a meeting)** | End the meeting. Clicks do nothing while a meeting records, so a bumped button can't stop it. |
 
@@ -175,7 +179,44 @@ host**.
 - **Settings:** Kimi API key (see below), speech status, voice picker and "Play on PIP" voice test.
 - Keyboard: **Space** start/pause · **N** brain dump · **S** cut in half · **1–8** switch views.
 
-## 5a. Meetings: summaries, Obsidian and questions
+## 5a. Recording meetings — with PIP, this PC or your phone
+Open **Meetings**. The **Record a meeting** bar at the top has three ways in:
+- **Start on this PC** records with the Windows default microphone and, ticked by default, **what this PC plays** —
+  the other people on a Teams, Zoom or Meet call. *Microphone & options* picks another microphone (a headset, a USB
+  or conference microphone) and has a **Test** button that listens for a moment and says whether it sounds good.
+  While recording you see the time and a level bar for *You* and *The call*; **Pause** leaves that stretch out,
+  **Stop** sends the meeting off to be transcribed. The two sounds are kept apart, so PIP can tell the people in the
+  room from the people on the call (and names the one voice on your microphone after you). The tray icon also has
+  **Record a meeting on this PC / Pause / Stop recording**. Headphones give the cleanest result; with a Bluetooth
+  headset's microphone PIP warns you that it records at phone-call quality.
+- **On PIP**: hold KEY, pick **Meeting**, hold KEY again to start; hold KEY once more to stop.
+- **With a phone** (iPhone or Android, on the same Wi-Fi; no app to install): **Connect a phone** shows a QR code.
+  Scan it with the phone's camera; a PIP page opens and connects by itself. The first time, the phone's browser warns
+  that the connection isn't trusted: the page has a button to install PIP's certificate once (it is only valid for
+  your own network, never for web sites). Then tap **Start recording** — keep the page open with the screen on. Or
+  **Send a recording** you made with Voice Memos / Recorder. On Android you can add the page to the home screen; it
+  then appears in the **Share** menu. On iPhone the page explains a one-time *Send to PIP* shortcut for the Share
+  menu. Connected phones are listed in **Settings → Connected apps & phones**, where you can remove them.
+- **Import a recording**: drag an audio or video file onto the Meetings page, or use **Import a recording**.
+
+**Reviewing a meeting.** Pick it in the list (the search box above the list finds words in every transcript and
+summary; **Ask** answers a question from your meetings, on this PC). The recording stays at the top while you
+scroll: playback speed, **Follow along** (the transcript scrolls with the audio), and keys **Space** play/pause,
+**J / L** back / ahead 5 s, **/** search the transcript, **N** next match. The transcript is on the left — click a
+time to listen from there, change a line's speaker, or fix a word with the pencil. On the right: **Summary**,
+**Action items**, **Speakers** (name a voice once and PIP recognises it later) and **Notes**. Drag the divider to
+give either side more room.
+- **Copy** puts the summary, the transcript or the action items on the clipboard; **Export** saves Markdown, text,
+  subtitles, JSON or the audio.
+- **Format** (Summary tab) shows the summary as *PIP standard* or as a stand-up, 1:1, project sync, retrospective,
+  client call, brainstorm or lecture — or your own format (**Settings → Summary formats → New format**: name the
+  sections and say what goes in each). Switching only rewrites the summary's sections (under a minute on this PC);
+  action items and the calendar stay as they are. **Make again** makes the whole summary again, on this PC or with
+  Kimi.
+- **Transcribe again** redoes the transcript with another speech model (for example Whisper large-v3 for another
+  language). Names you gave carry over, and what you did with the action items is kept.
+
+## 5b. Meetings: summaries, Obsidian and questions
 - **Local AI.** Summaries and questions use a model running on your PC through **Ollama** (free, from ollama.com).
   Install it once, then open **Settings → Meetings** and choose a model from the list. Each one shows what it is
   good for, its download size, a quality rating (●●●●○) and whether it fits your PC: *Fits your GPU* (fast),
@@ -214,6 +255,15 @@ host**.
 - **Asking with other AI tools.** The vault is laid out so any AI assistant can read it cheaply: the index first,
   then the meeting notes, and a transcript only for exact wording (see `_About these notes.md` in the folder).
 
+## 5c. Connecting your own app or AI assistant
+**Settings → Connected apps & phones** lets other software use PIP on this PC — each with its own key and only for
+what you allow (read meetings, add recordings, record, tasks). **Pair an app with a code** for an app on another
+device, **Add an app with a key** for a script; **Reachable on my home network** opens PIP to your home network over
+HTTPS (every call still needs a key; the desktop app itself stays private). **AI assistants (MCP)** copies the setup
+for Claude Desktop, Claude Code and others, so an assistant can search your meetings, read summaries and start a
+recording. **Webhooks** tell your own server when a meeting is recorded, transcribed or summarised. Developers: see
+`docs/API.md`.
+
 ## 6. Kimi AI (required for planning)
 PIP uses Kimi to break tasks into steps. Set it up once: **Settings → Kimi API key → paste → Test this key →
 Save key**. The key is kept in Windows Credential Manager; the app shows only its last 4 characters. The model is
@@ -229,6 +279,15 @@ words are not lost: they're saved as a parked note you can promote later.
   password (2.4 GHz) and press **Connect PIP to Wi-Fi**. This also pairs PIP with this PC. Afterwards PIP can sit
   anywhere and run from any USB charger; the app finds it on your network by itself and switches back to the cable
   whenever you plug it in. The password goes to PIP only and is never stored on the PC.
+- **Wi-Fi without the app (with your phone):** on PIP's home screen, hold **BOOT** for a second → **Set up PIP** →
+  **Wi-Fi with my phone** (click KEY to move, hold KEY to start). PIP shows a QR code: scan it with your phone's
+  camera to join PIP's own little Wi-Fi, and a page opens where you pick your Wi-Fi and type its password. PIP's
+  screen shows when it is online (the page too, until PIP's hotspot closes). A PIP that has never been set up and
+  never met the app offers this by itself a minute after it starts.
+- **WPS button:** same menu → **WPS button**, then press the WPS button on your router within 2 minutes.
+- **Pair a PC without the cable:** a PC that was never plugged into PIP can still use it over Wi-Fi. On PIP: **Set up
+  PIP → Pair a PC** shows a 12-character code and PIP's address. In the app: **Device → Pair over Wi-Fi**, type both,
+  **Pair**. The code works once, for 10 minutes; three wrong tries end it.
 - **More than one Wi-Fi:** PIP remembers up to 5 networks and joins the strongest one in range. See **6c**.
 - **Away from home (another Wi-Fi):** PIP can reach this PC over the internet from the office, a café or your phone's
   hotspot. It needs a one-time setup: see **6c. Using PIP away from home**.

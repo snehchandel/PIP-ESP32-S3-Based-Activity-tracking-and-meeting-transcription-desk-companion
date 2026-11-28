@@ -723,3 +723,37 @@ random picks from a library.
   Map-reduce lost all action items in 2 of 5 meetings. The free-text chunk summaries drop the [mm:ss] of what was
   said, so items can't be checked against the transcript, and commitments get folded into prose.
 - **Decision:** keep the part-by-part path (`summarize.py`). No overlap was added (not tested).
+
+## ADR-045 — Wi-Fi without the app (hotspot + QR, WPS) and pairing a PC over Wi-Fi with a code
+- **Context:** Wi-Fi and the link token reached PIP only over USB from the app (ADR-019: "only a PC that was once
+  cabled can drive PIP"). The user wants a simpler way onto Wi-Fi without the app, and BYOD use (ADR-043) means a PC
+  may never be cabled.
+- **Decision:**
+  - *Entry:* BOOT hold (the existing 1.2 s rescue gesture) on the home screen with no step opens a device-local
+    **Set up PIP** menu (`UI_STATE_SETUP`, screen 15). It works like the voice picker: KEY click moves, KEY hold
+    starts, BOOT click goes back. The PC's UI_UPDATE never overrides it. A board with no saved network that never
+    met the app opens the hotspot by itself after 60 s.
+  - *Wi-Fi with a phone:* APSTA mode with a WPA2 hotspot `PIP-xxxx` (random 8-character password), shown as a
+    standard `WIFI:` QR code (Nayuki's qrcodegen, MIT, vendored in `ui_core`; decoded by OpenCV in the test). A
+    captive page (`dev_portal.c`: esp_http_server + a catch-all DNS) lists networks and saves the chosen one through
+    the same path as DEVICE_CONFIG (`net_link_set_save` → NVS → `net_link_apply`), then PIP joins exactly that
+    network. Three failures report "check the password" and drop the network. The hotspot closes 15 s after PIP is
+    online, or after 10 min. While waiting for a phone, the station stops retrying so the radio stays on the
+    hotspot's channel.
+  - *WPS:* push-button mode, 2 min; the credentials go through the same save path.
+  - *Pairing a PC:* PIP shows a 12-character code from a 32-symbol alphabet (60 bits) for 10 min. Frames
+    PAIR_REQUEST / CHALLENGE / CONFIRM / RESULT (0x19-0x1C) before authentication: X25519 (mbedtls on PIP,
+    `cryptography` on the PC), tags HMAC(SHA-256("PIP-PAIR-C"|code), label | pc_pub | pc_nonce | dev_pub |
+    dev_nonce | MAC). PIP's tag comes first, so a wrong code is caught on the PC before it confirms. The link token
+    is sent under AES-256-GCM with HMAC(ECDH, "PIP-PAIR-K" | transcript), and the transcript is the AAD. A passive
+    listener gets nothing. An active attacker needs the code, and 60 bits can't be brute-forced from a tag in useful
+    time. Three wrong confirmations close pairing. A PIP that was never cabled makes its token at that moment.
+  - The USB path is unchanged.
+- **Memory:** idle internal heap 33.8 KB on hardware (1.8.2: 35.2 KB). The portal's buffers are PSRAM and only
+  allocated while the page scans; httpd + DNS tasks exist only during setup. A first build with static buffers left
+  29.9 KB and was replaced by 1.9.1.
+- **Not chosen:** BLE provisioning (needs an app, and BT costs far more internal RAM), SmartConfig (needs an app),
+  a 6-digit code with a plain HMAC (offline brute force from one captured exchange), a full PAKE (no maintained
+  Python + ESP-IDF pair; a 60-bit code with ECDH gives the same protection here).
+- **Not yet on hardware:** the hotspot, WPS and pairing with real button presses (1.9.0/1.9.1 were installed by OTA
+  and run stably; `simulate-button` is simulator-only).
