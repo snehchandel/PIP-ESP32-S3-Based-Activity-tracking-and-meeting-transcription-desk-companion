@@ -85,6 +85,9 @@ def render(meeting: dict[str, Any], segments: list[dict[str, Any]], fmt: str,
             lines += ["Notes:", meeting["notes"], ""]
         if summary:
             lines += ["Summary:", summary.get("summary", ""), ""]
+            for sec in summary.get("sections") or []:
+                body = sec.get("content")
+                lines += [f"{sec.get('title', '')}:", *([f"- {x}" for x in body] if isinstance(body, list) else [str(body or "")]), ""]
             lines += [f"Decision: {d}" for d in summary.get("decisions", [])]
             lines += [f"Action: {a.get('task', '')}" + (f" ({a['owner']})" if a.get("owner") else "")
                       + (f" - due {a['due']}" if a.get("due") else "") for a in summary.get("action_items", [])]

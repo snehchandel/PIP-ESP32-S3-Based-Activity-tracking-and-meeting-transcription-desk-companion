@@ -94,7 +94,8 @@ class Services:
                                        voiceprints=speaker_embedder(self.settings.pip_speaker_model, data_dir / "models" / "speaker")
                                        if self.settings.pip_speaker_model in SPEAKER_MODELS else None,
                                        whisper_model=self.meeting_whisper_model,
-                                       parakeet_dir=Path(settings.pip_parakeet_dir) if settings.pip_parakeet_dir else None)
+                                       parakeet_dir=Path(settings.pip_parakeet_dir) if settings.pip_parakeet_dir else None,
+                                       default_template=lambda: str(self.settings.prefs().get("summary_template") or "pip"))
         self.stt.cleanup = self.transcript_cleanup()
         self.voice.meetings = self.meetings
         self.stt.vocabulary = self.meetings.stt.vocabulary = self.vocabulary()

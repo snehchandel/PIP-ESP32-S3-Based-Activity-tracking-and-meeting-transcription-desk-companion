@@ -97,6 +97,70 @@ def summary_prompt() -> dict[str, str]:
     return {"prompt": SUMMARY_PROMPT}
 
 
+# ---- summary formats (meetings/templates.py) -------------------------------------------------------------
+class SectionIn(BaseModel):
+    title: str = Field(min_length=2, max_length=60)
+    instruction: str = Field(min_length=5, max_length=500)
+    format: str = Field(default="list", pattern="^(paragraph|list)$")
+
+
+class TemplateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    description: str = Field(default="", max_length=200)
+    sections: list[SectionIn] = Field(min_length=1, max_length=10)
+
+
+class TemplatePick(BaseModel):
+    template: str = Field(min_length=1, max_length=40)
+
+
+@router.get("/meetings/templates")
+def list_templates(req: Request) -> dict[str, Any]:
+    s = svc(req)
+    return {"templates": [t.to_dict() for t in s.meetings.templates.all()], "default": s.meetings.default_template()}
+
+
+@router.post("/meetings/templates")
+def save_template(body: TemplateIn, req: Request) -> dict[str, Any]:
+    """Add (or replace) one of the user's own summary formats."""
+    try:
+        return svc(req).meetings.templates.save(body.model_dump()).to_dict()
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.delete("/meetings/templates/{tid}")
+def delete_template(tid: str, req: Request) -> dict[str, Any]:
+    if not svc(req).meetings.templates.delete(tid):
+        raise HTTPException(404, "only your own formats can be deleted")
+    return {"ok": True}
+
+
+@router.put("/meetings/{mid}/template")
+def pick_template(mid: str, body: TemplatePick, req: Request) -> dict[str, Any]:
+    """Show this meeting's summary in another format (only the format step reruns; ~20-60 s on this PC)."""
+    _meeting(req, mid)
+    try:
+        return svc(req).meetings.set_template(mid, body.template)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@router.get("/meetings/speech-models")
+def speech_models(req: Request) -> dict[str, Any]:
+    """The speech models a meeting can be transcribed with (for the re-transcribe dialog)."""
+    s = svc(req)
+    return {"models": [
+        {"id": "parakeet-tdt-0.6b-v3", "name": "Parakeet (best for meetings)", "languages": "25 European languages"},
+        {"id": "large-v3-turbo", "name": "Whisper large-v3 turbo", "languages": "99 languages"},
+        {"id": "large-v3", "name": "Whisper large-v3 (slowest)", "languages": "99 languages"},
+        {"id": "medium.en", "name": "Whisper medium", "languages": "English"},
+        {"id": "small.en", "name": "Whisper small (fastest)", "languages": "English"}],
+        "current": s.meetings.engine_label() or s.meeting_stt_model()}
+
+
 @router.get("/meetings/{mid}")
 def get_meeting(mid: str, req: Request) -> dict[str, Any]:
     m = _meeting(req, mid)
@@ -212,12 +276,41 @@ def retry(mid: str, req: Request) -> dict[str, bool]:
     return {"queued": True}
 
 
-@router.post("/meetings/{mid}/summarize")
-async def summarize(mid: str, req: Request, engine: str = "local") -> dict[str, Any]:
-    """engine=local: queued for this PC (answer at once, `meeting_updated` events follow); engine=kimi: Kimi now."""
+class RetranscribeIn(BaseModel):
+    model: str | None = Field(default=None, max_length=40)  # None = the speech model set in Settings
+    speakers: int | None = Field(default=None, ge=1, le=12)  # None = count them automatically
+
+
+@router.post("/meetings/{mid}/retranscribe")
+def retranscribe(mid: str, req: Request, body: RetranscribeIn | None = None) -> dict[str, Any]:
+    """Transcribe again (e.g. with a bigger model); names you gave are carried over, the summary is redone."""
     _meeting(req, mid)
+    body = body or RetranscribeIn()
+    try:
+        return svc(req).meetings.retranscribe(mid, body.model, body.speakers)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+class SummarizeIn(BaseModel):
+    engine: str | None = Field(default=None, pattern="^(local|kimi)$")
+    template: str | None = Field(default=None, max_length=40)
+
+
+@router.post("/meetings/{mid}/summarize")
+async def summarize(mid: str, req: Request, engine: str = "local", body: SummarizeIn | None = None) -> dict[str, Any]:
+    """engine=local: queued for this PC (answer at once, `meeting_updated` events follow); engine=kimi: Kimi now.
+    `template` (optional) sets the meeting's summary format first."""
+    _meeting(req, mid)
+    engine = (body.engine if body and body.engine else engine)
     if engine not in ("local", "kimi"):
         raise HTTPException(422, "engine must be local or kimi")
+    if body and body.template:
+        if svc(req).meetings.templates.get(body.template).id != body.template:
+            raise HTTPException(404, "no such summary format")
+        svc(req).meetings.repo.update(mid, summary_template=body.template)
     try:
         return await asyncio.to_thread(svc(req).meetings.summarize, mid, engine)
     except PlannerError as e:
@@ -398,6 +491,7 @@ def _meeting_settings(req: Request) -> dict[str, Any]:
             "speech_model": str(p.get("meeting_stt_model") or "auto"), "speech_model_active": s.meeting_stt_model(),
             "speech_models": list(s.MEETING_STT_MODELS), "gpu_speech": cuda_usable(),
             "transcript_cleanup": s.transcript_cleanup(),
+            "summary_template": s.meetings.default_template(),
             "local_ai": s.local_ai.status(),
             "obsidian": {"vault": vault, "folder": str(p.get("obsidian_folder") or DEFAULT_FOLDER),
                          "enabled": s.vault() is not None, "detected": detected_vaults()}}
@@ -418,6 +512,7 @@ class MeetingSettingsIn(BaseModel):
     speech_model: str | None = Field(default=None,
                                      pattern="^(auto|parakeet-tdt-0.6b-v3|small.en|medium.en|large-v3-turbo|large-v3)$")
     transcript_cleanup: bool | None = None
+    summary_template: str | None = Field(default=None, min_length=1, max_length=40)
 
 
 @router.put("/settings/meetings")
@@ -442,6 +537,10 @@ def set_meeting_settings(body: MeetingSettingsIn, req: Request) -> dict[str, Any
     if body.speech_model is not None:
         s.settings.save_prefs(meeting_stt_model=body.speech_model)
         s.meetings.set_speech_model(s.meeting_stt_model())  # from the next transcription on
+    if body.summary_template is not None:
+        if s.meetings.templates.get(body.summary_template).id != body.summary_template:
+            raise HTTPException(404, "no such summary format")
+        s.settings.save_prefs(summary_template=body.summary_template)
     if body.transcript_cleanup is not None:
         s.settings.save_prefs(transcript_cleanup=body.transcript_cleanup)
         s.stt.cleanup = body.transcript_cleanup

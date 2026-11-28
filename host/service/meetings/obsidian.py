@@ -133,6 +133,10 @@ def render_note(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabul
         md += ["## Summary", "", summary.get("summary", ""), ""]
         if summary.get("outcome"):
             md += [f"**Outcome:** {summary['outcome']}", ""]
+        for sec in summary.get("sections") or []:  # the meeting's summary format (templates.py)
+            body = sec.get("content")
+            md += [f"## {sec.get('title', '')}", "",
+                   *([f"- {x}" for x in body] or ["- (none)"] if isinstance(body, list) else [str(body or "")]), ""]
         if summary.get("key_points"):
             md += ["## Key points", "", *[f"- {k}" for k in summary["key_points"]], ""]
         if summary.get("decisions"):

@@ -28,6 +28,9 @@ def answer(schema: dict[str, Any] | None, user: str) -> dict[str, Any] | str:
         return {"checks": [{"id": int(m.group(1)), "keep": True, "text": "",
                             "owner": (re.search(r"owner: (\w+)", m.group(0)) or [None, None])[1], "due": None}
                            for m in re.finditer(r"Candidate (\d+) \((?:action|decision)\):[^\n]*", user)]}
+    if props and all(re.fullmatch(r"s\d+", k) for k in props):  # a summary format's sections (templates.py)
+        return {k: (["Sam: sent the deck", "Sam: blocked on the budget"] if v.get("type") == "array" else "All good.")
+                for k, v in schema["properties"].items()}
     if props == {"decisions", "action_items"}:
         return {"decisions": [], "action_items": []}
     if "outcome" in props and "key_points" not in props:

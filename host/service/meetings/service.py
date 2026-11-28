@@ -22,10 +22,12 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import re
 import struct
 import threading
 import time
 import wave
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -43,13 +45,14 @@ from ..state.manager import DeviceStateManager
 from . import actions as act_mod
 from . import ask as ask_mod
 from . import diarize
+from . import templates as tpl
 from .export import FORMATS, filename, render
 from .graph import topic_catalog
 from .handoff import handoff_md, parse_summary_md
 from .local_ai import LocalAI, LocalAIError
 from .obsidian import ObsidianVault
 from .store import MeetingRepo, speaker_label
-from .summarize import Yielded, clean
+from .summarize import Yielded, clean, transcript_lines
 from .summarize import summarize as summarize_local
 from .voice_embed import VoiceEmbedder
 
@@ -59,6 +62,8 @@ CHUNK_BYTES = 640               # one 20 ms device audio chunk
 WINDOW_S = 600.0                # transcribe in 10 minute windows...
 CUT_SEARCH_S = 30.0             # ...cut at the quietest moment of the window's last 30 s
 STALE_RECORDING_S = 180.0       # no audio for this long: the device is gone, keep what we have
+SPEECH_MODELS = ("parakeet-tdt-0.6b-v3", "small.en", "medium.en", "large-v3-turbo", "large-v3")
+_DEFAULT_NAME = re.compile(r"^Speaker \d+$")
 UPGRADE_JOB = "~voiceprints"      # worker job: old MFCC voiceprints -> the speaker model
 MAX_GAP_CHUNKS = 30000          # a seq jump larger than this (10 min) is a restart, not lost audio
 VOICE_WAIT_S = 300.0            # a summary waits at most this long for a voice command to finish
@@ -182,7 +187,8 @@ class MeetingService:
                  cleanup: Callable[[], bool] = lambda: True,
                  voiceprints: VoiceEmbedder | None = None,
                  whisper_model: Callable[[], str] = lambda: "small.en",
-                 parakeet_dir: Path | None = None) -> None:
+                 parakeet_dir: Path | None = None,
+                 default_template: Callable[[], str] = lambda: tpl.DEFAULT) -> None:
         self.m = manager
         self.repo = MeetingRepo(manager.db)
         self.dir = data_dir / "meetings"
@@ -217,6 +223,10 @@ class MeetingService:
         self._llm_warm = False        # the local AI model may still be in (V)RAM
         self._lock = threading.RLock()
         self._vault_lock = threading.Lock()
+        self.templates = tpl.Templates(data_dir / "templates")
+        self.default_template = default_template  # the user's default summary format (Settings)
+        self._restyle: set[str] = set()  # meetings whose summary only needs its format redone
+        self._redo: dict[str, dict[str, Any]] = {}  # re-transcriptions: speech model + the old names to carry over
 
     # ---- recording (device link thread) -------------------------------------------------------------
     def default_title(self, start: datetime) -> str:
@@ -392,18 +402,29 @@ class MeetingService:
             self._wake.clear()
 
     def _run_transcription(self, mid: str, n: int | None) -> None:
+        with self._lock:
+            redo = self._redo.pop(mid, None)
+        usual = None
         try:
             self._switch_model()
             self._busy, self._busy_kind = mid, "transcribe"
             if self._llm_warm and self.local_ai is not None:
                 self.local_ai.unload()  # Whisper gets the GPU memory the summariser held
                 self._llm_warm = False
-            self.transcribe(mid, n)
+            model = (redo or {}).get("model")
+            if model and getattr(self.stt, "model_name", None) != model:  # this meeting only: another model
+                usual, self.stt = self.stt, self._make_stt(model)
+                self.stt.vocabulary = list(getattr(usual, "vocabulary", []))
+                usual.unload()
+            self.transcribe(mid, n, carry=redo)
         except Exception as e:
             errors.report(self.m.db, "meetings", "Meeting transcription failed", str(e), e, meeting=mid)
             self.repo.update(mid, status="FAILED", error=str(e)[:300])
             self.notify("meeting_updated", {"id": mid, "status": "FAILED"})
         finally:
+            if usual is not None:
+                self.stt.unload()
+                self.stt = usual
             self._busy = self._busy_kind = ""
             self._q.task_done()
 
@@ -424,6 +445,7 @@ class MeetingService:
                     self._sq.remove(mid)
             self._partial.pop(mid, None)
             self._sum_progress.pop(mid, None)
+            self._restyle.discard(mid)
 
         m = self.repo.get(mid)
         if m is None or m["status"] != "READY" or self.local_ai is None:
@@ -468,12 +490,16 @@ class MeetingService:
                                             "summary_part": i, "summary_parts": n})
 
         self._llm_warm = True
+        if mid in self._restyle and m.get("summary"):  # only the format changed: redo just the template step
+            self._save_summary(mid, self._apply_template(self.local_ai, m, dict(m["summary"])), m.get("summary_engine")
+                               or self.local_ai.engine)
+            return
         data = summarize_local(self.local_ai, m, self.repo.segments(mid), self._context(m),
                                notes=self._partial.setdefault(mid, {}),
                                should_yield=lambda: not self._q.empty() or (patient and self.voice_busy()),
                                on_progress=progress, careful=self.summary_quality() != "fast",
                                user_name=self.my_name())
-        self._save_summary(mid, data, self.local_ai.engine)
+        self._save_summary(mid, self._apply_template(self.local_ai, m, data), self.local_ai.engine)
         log.info("meeting %s summarised on this PC (%s)", mid, self.local_ai.engine)
 
     def _context(self, m: dict[str, Any]) -> str:
@@ -512,7 +538,7 @@ class MeetingService:
         rms = (seg[: n * 1600].reshape(n, 1600) ** 2).mean(axis=1)
         return (lo + int(np.argmin(rms)) * 1600 + 800) / SR
 
-    def transcribe(self, mid: str, num_speakers: int | None = None) -> None:
+    def transcribe(self, mid: str, num_speakers: int | None = None, carry: dict[str, Any] | None = None) -> None:
         m = self.repo.get(mid)
         if m is None:
             return
@@ -553,6 +579,8 @@ class MeetingService:
             pos = end
         end_sentences(segments)
         self._assign_speakers(mid, segments, num_speakers)
+        if carry:
+            self._carry_names(mid, carry.get("segments") or [], carry.get("speakers") or [])
         self._partial.pop(mid, None)  # a new transcript: parts summarised from an old one are stale
         self.repo.update(mid, status="READY", progress=1.0, duration_s=round(total, 2), speech_model=self.engine_label())
         log.info("meeting %s transcribed: %d segments", mid, len(segments))
@@ -693,6 +721,56 @@ class MeetingService:
                      "profile_id": known[i]["id"] if i in known else None, "auto": i in known} for i in range(n)]
         self.repo.replace_transcript(mid, segments, speakers)
 
+    def retranscribe(self, mid: str, model: str | None = None, num_speakers: int | None = None) -> dict[str, Any]:
+        """Transcribe a meeting again, optionally with another speech model (this meeting only). Names the user
+        gave carry over to the new lines that overlap the old ones; the summary is redone as after any
+        transcription, and what the user did with its action items is kept."""
+        m = self.repo.get(mid)
+        if m is None:
+            raise KeyError(mid)
+        if m["status"] in ("RECORDING", "QUEUED", "TRANSCRIBING"):
+            raise RuntimeError(f"the meeting is {m['status'].lower()} - wait for it to finish")
+        if model and model not in SPEECH_MODELS:
+            raise ValueError(f"unknown speech model {model!r}")
+        old = {"segments": [{k: s[k] for k in ("start_s", "end_s", "speaker_key")} for s in self.repo.segments(mid)],
+               "speakers": self.repo.speakers(mid), "model": model}
+        with self._lock:
+            self._redo[mid] = old
+        self.repo.update(mid, status="QUEUED", progress=0.0, error=None)
+        self.notify("meeting_updated", {"id": mid, "status": "QUEUED"})
+        self.enqueue(mid, num_speakers)
+        return {"queued": True, "model": model or getattr(self.stt, "model_name", "")}
+
+    def _carry_names(self, mid: str, old_segs: list[dict[str, Any]], old_speakers: list[dict[str, Any]]) -> None:
+        """After a re-transcription: each new speaker without a recognised voice takes the name the user gave
+        the old speaker it overlaps most (by talk time)."""
+        named = {sp["key"]: sp for sp in old_speakers if not _DEFAULT_NAME.match(sp["name"] or "")}
+        if not named or not old_segs:
+            return
+        old_segs = sorted(old_segs, key=lambda o: o["start_s"])
+        votes: dict[str, Counter[str]] = defaultdict(Counter)
+        j = 0
+        for seg in self.repo.segments(mid):
+            while j < len(old_segs) and old_segs[j]["end_s"] <= seg["start_s"]:
+                j += 1
+            k = j
+            while k < len(old_segs) and old_segs[k]["start_s"] < seg["end_s"]:
+                o = old_segs[k]
+                ov = min(seg["end_s"], o["end_s"]) - max(seg["start_s"], o["start_s"])
+                if ov > 0 and o["speaker_key"] in named:
+                    votes[seg["speaker_key"]][o["speaker_key"]] += ov
+                k += 1
+        taken = {sp["name"] for sp in self.repo.speakers(mid) if sp.get("auto")}
+        for sp in self.repo.speakers(mid):
+            if sp.get("auto") or not votes[sp["key"]]:
+                continue
+            okey = votes[sp["key"]].most_common(1)[0][0]
+            name = named[okey]["name"]
+            if name in taken:
+                continue
+            taken.add(name)
+            self.repo.rename_speaker(mid, sp["key"], name, named[okey].get("profile_id"))
+
     def rediarize(self, mid: str, num_speakers: int | None) -> None:
         """Re-run speaker detection (e.g. with the number of people the user knows were there) - no new
         transcription; names the user gave are kept where a remembered voice matches again."""
@@ -740,6 +818,8 @@ class MeetingService:
         if engine == "local":
             if self.local_ai is None:
                 raise RuntimeError("local AI is not set up")
+            with self._lock:
+                self._restyle.discard(mid)  # a full summary, not just a new format
             self.enqueue_summary(mid)
             return {"queued": True, "summary_status": "QUEUED"}
         if self.summarizer is None:
@@ -756,7 +836,41 @@ class MeetingService:
             self.notify("meeting_updated", {"id": mid, "status": m["status"], "summary_status": "FAILED"})
             raise
         data = summary.model_dump() if hasattr(summary, "model_dump") else dict(summary)
-        return self._save_summary(mid, clean(data, m["title"]), str(getattr(planner, "model", "kimi")))
+        data = self._apply_template(tpl.KimiJson(planner), m, clean(data, m["title"]))
+        return self._save_summary(mid, data, str(getattr(planner, "model", "kimi")))
+
+    # ---- summary formats (templates.py) ----------------------------------------------------------------
+    def template_of(self, m: dict[str, Any]) -> tpl.Template:
+        return self.templates.get(m.get("summary_template") or self.default_template())
+
+    def _apply_template(self, llm: Any, m: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
+        """The standard summary plus the meeting's format. A failed template step keeps the standard format."""
+        t = self.template_of(m)
+        lines = transcript_lines(m, self.repo.segments(m["id"]))
+        who = f"{self.my_name()} (one of the speakers)" if self.my_name() else "the participants"
+        try:
+            return tpl.apply(llm, t, data, "\n".join(lines), who)
+        except Exception as e:
+            log.warning("meeting %s: %s format failed, keeping the standard one: %s", m["id"], t.name, e)
+            return {**tpl.apply(llm, self.templates.get(tpl.DEFAULT), data, ""), "template_error": str(e)[:200]}
+
+    def set_template(self, mid: str, tid: str) -> dict[str, Any]:
+        """Choose a meeting's summary format. With a summary already there, only the format step reruns."""
+        m = self.repo.get(mid)
+        if m is None:
+            raise KeyError(mid)
+        t = self.templates.get(tid)
+        if t.id != tid:
+            raise ValueError(f"no summary format called {tid!r}")
+        self.repo.update(mid, summary_template=t.id)
+        if m["status"] != "READY" or not m.get("summary"):
+            return {"template": t.id, "queued": False}
+        if self.local_ai is None:
+            raise RuntimeError("changing the format needs the AI on this PC (Settings > Meetings)")
+        with self._lock:
+            self._restyle.add(mid)
+        self.enqueue_summary(mid)
+        return {"template": t.id, "queued": True}
 
     def upload_summary(self, mid: str, text: str, source: str = "") -> dict[str, Any]:
         """A summary written by another AI agent from the "ai" export (handoff.py) becomes this meeting's summary,
