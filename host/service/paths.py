@@ -44,6 +44,11 @@ def ui_dist() -> Path:
     return resource_root() / ("ui" if FROZEN else "host/desktop_ui/dist")
 
 
+def phone_dir() -> Path:
+    """The phone pages (record, send a file, pair) served at /phone (ADR-042)."""
+    return resource_root() / ("phone" if FROZEN else "host/phone")
+
+
 def bundled_firmware() -> Path:
     """Firmware image the Device -> Firmware updater offers as 'latest build'."""
     if FROZEN:

@@ -334,9 +334,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--background", action="store_true", help="start in the tray without showing the window")
     ap.add_argument("--install-gpu", action="store_true", help="download the GPU speech pack after starting")
     ap.add_argument("--import-data", metavar="FOLDER", help="copy an existing PIP data folder in (first run only)")
+    ap.add_argument("--mcp", action="store_true", help="run PIP's MCP server over stdio (for AI assistants)")
     ap.add_argument("--after", type=int, default=0, help=argparse.SUPPRESS)  # restart: wait for this PID to exit
     ap.add_argument("--write-icon", metavar="FILE", help=argparse.SUPPRESS)  # build: tools/pip.ico
     a = ap.parse_args(argv)
+    if a.mcp:  # an AI assistant started us: talk MCP on stdin/stdout, no window, no tray (PIP must be running)
+        from .mcp_stdio import main as mcp_main
+
+        mcp_main()
+        return 0
     if a.write_icon:
         draw_icon().save(a.write_icon, sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
         return 0

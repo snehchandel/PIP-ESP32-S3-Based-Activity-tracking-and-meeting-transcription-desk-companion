@@ -11,6 +11,9 @@ from typing import Any
 import httpx
 
 from . import errors, paths
+from .access.apps import AppKeys
+from .access.lan import LanServer
+from .access.webhooks import Webhooks
 from .ai_cost import CostMeter
 from .alarms.audio import AlarmAudio
 from .alarms.nudges import NudgeScheduler
@@ -79,7 +82,10 @@ class Services:
         self.link.on_diag = self._on_diag
         self.firmware = FirmwareUpdater(self.link, data_dir, paths.bundled_firmware())
         self.local_ai = LocalAI(settings.pip_local_ai_url, model=self.local_ai_model, on_usage=self.cost.record)
-        self.meetings = MeetingService(self.manager, data_dir, self.meeting_stt_model(), self.hub.publish,
+        self.apps = AppKeys(self.db)
+        self.webhooks = Webhooks(self.db)
+        self.lan = LanServer(data_dir)
+        self.meetings = MeetingService(self.manager, data_dir, self.meeting_stt_model(), self._meeting_event,
                                        summarizer=self.planner, local_ai=self.local_ai,
                                        summary_mode=self.meeting_summary_mode, vault=self.vault,
                                        vocabulary=self.vocabulary, voice_busy=self._voice_busy,
@@ -306,6 +312,12 @@ class Services:
         pcm = await asyncio.to_thread(self.tts.synthesize_pcm, text)
         return await speak_on_device(self.link, pcm)
 
+    def _meeting_event(self, event: str, payload: dict[str, Any]) -> None:
+        """Meeting changes go to the app (WebSocket) and to connected apps' webhooks."""
+        self.hub.publish(event, payload)
+        if event == "meeting_updated":
+            self.webhooks.on_meeting(payload)
+
     def _on_state_event(self, kind: str, payload: dict[str, Any]) -> None:
         if not self.loop:
             return
@@ -342,6 +354,7 @@ class Services:
             errors.report(self.db, "alarm", "Post-scheduling step failed", str(e), e)
 
     async def stop(self) -> None:
+        self.lan.stop()
         self.weather.stop()
         if self._ticker:
             self._ticker.cancel()

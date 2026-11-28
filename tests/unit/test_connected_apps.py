@@ -1,0 +1,179 @@
+"""Connected apps (ADR-042): keys and permissions, pairing, the home-network rules, webhooks and MCP."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import wave
+from pathlib import Path
+
+import httpx
+import numpy as np
+from fastapi.testclient import TestClient
+from service.access.apps import AppKeys, required_scope
+from service.access.lan import LocalCA
+from service.access.webhooks import event_for, sign
+from service.config import Settings
+from service.main import create_app
+from service.storage.db import Database
+
+REMOTE = ("192.168.1.50", 50000)
+
+
+def _settings(tmp_path: Path) -> Settings:
+    return Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,
+                    pip_stt_preload=False, pip_weather=False, pip_prefs_path=str(tmp_path / "prefs.json"))
+
+
+def _bearer(key: str) -> dict[str, str]:
+    return {"authorization": f"Bearer {key}"}
+
+
+def _wav(path: Path, seconds: float = 1.0) -> Path:
+    pcm = (np.sin(np.arange(int(16000 * seconds)) / 8) * 3000).astype("<i2").tobytes()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(pcm)
+    return path
+
+
+def test_scope_table_keeps_settings_and_device_on_this_pc() -> None:
+    assert required_scope("GET", "/api/v1/meetings/m_1") == "meetings:read"
+    assert required_scope("POST", "/api/v1/meetings/search") == "meetings:read"
+    assert required_scope("POST", "/api/v1/meetings/import") == "meetings:write"
+    assert required_scope("POST", "/api/v1/recording/start") == "record"
+    assert required_scope("GET", "/api/v1/calendar") == "tasks"
+    for closed in ("/api/v1/settings/meetings", "/api/v1/device/wifi", "/api/v1/firmware/update", "/api/v1/apps",
+                   "/api/v1/settings/api-key"):
+        assert required_scope("GET", closed) is None and required_scope("POST", closed) is None
+
+
+def test_keys_are_stored_hashed_and_can_be_revoked() -> None:
+    db = Database(":memory:")
+    db.migrate()
+    keys = AppKeys(db)
+    app, key = keys.create("Notes app", ["meetings:read"])
+    assert key.startswith("pip_") and key not in json.dumps([dict(r) for r in db.query("SELECT * FROM api_keys")])
+    assert keys.verify(key) is not None and keys.verify(key + "x") is None
+    assert keys.revoke(app["id"]) and keys.verify(key) is None
+
+
+def test_pairing_code_is_one_time_and_wrong_codes_lock_out() -> None:
+    db = Database(":memory:")
+    db.migrate()
+    keys = AppKeys(db)
+    code = keys.pair_code("Pixel")["code"]
+    got = keys.redeem(code.lower().replace("-", " "))
+    assert got is not None and got[0]["kind"] == "phone" and "record" in got[0]["scopes"]
+    assert keys.redeem(code) is None  # used up
+    for _ in range(9):
+        assert keys.redeem("WRONG-CODE") is None
+    try:
+        keys.redeem(keys.pair_code("x")["code"])
+        raise AssertionError("pairing should be locked")
+    except PermissionError:
+        pass
+
+
+def test_guard_rules_for_this_pc_keys_and_other_machines(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    s = _settings(tmp_path)
+    with TestClient(create_app(s)) as c:
+        assert c.get("/api/v1/meetings").status_code == 200  # the desktop app, as before
+        assert c.get("/api/v1/meetings", headers={"host": "evil.example"}).status_code == 403  # DNS rebinding
+        assert c.post("/api/v1/apps", json={"name": "x", "scopes": ["tasks"]},
+                      headers={"origin": "https://evil.example"}).status_code == 403
+        read = c.post("/api/v1/apps", json={"name": "Reader", "scopes": ["meetings:read"]}).json()["key"]
+        assert c.get("/api/v1/meetings", headers=_bearer(read)).status_code == 200
+        r = c.post("/api/v1/meetings/import", headers=_bearer(read))
+        assert r.status_code == 403 and "meetings:write" in r.json()["detail"]
+        assert c.get("/api/v1/settings/meetings", headers=_bearer(read)).status_code == 403
+        assert c.get("/api/v1/apps", headers=_bearer(read)).status_code == 403
+        assert c.get("/api/v1/meetings", headers=_bearer("pip_nope")).status_code == 401
+        me = c.get("/api/v1/me", headers=_bearer(read)).json()
+        assert me["app"]["name"] == "Reader" and me["scopes"] == ["meetings:read"]
+        # a tunnel on this PC (tailscale serve) forwards outside callers: they count as remote
+        assert c.get("/api/v1/meetings", headers={"x-forwarded-for": "203.0.113.9"}).status_code == 401
+        code = c.post("/api/v1/apps/pair-code", json={"name": "My iPhone"}).json()["code"]
+    with TestClient(create_app(s), client=REMOTE) as r:
+        assert r.get("/api/v1/meetings").status_code == 401
+        assert r.get("/").status_code == 401  # the desktop app itself never leaves the PC
+        assert r.get("/api/v1/health").status_code == 200
+        paired = r.post("/api/v1/pair", json={"code": code, "name": ""}).json()
+        assert paired["app"]["name"] == "My iPhone" and paired["key"].startswith("pip_")
+        assert r.get("/api/v1/meetings", headers=_bearer(paired["key"])).status_code == 200
+        assert r.post("/api/v1/pair", json={"code": code}).status_code == 401  # one time only
+        assert r.get("/api/v1/meetings", headers=_bearer(read)).status_code == 200
+
+
+def test_webhooks_are_signed_and_fire_on_meeting_events(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    got: list[httpx.Request] = []
+    s = _settings(tmp_path)
+    with TestClient(create_app(s)) as c:
+        svc = c.app.state.services  # type: ignore[attr-defined]
+        svc.webhooks.client = httpx.Client(transport=httpx.MockTransport(lambda rq: got.append(rq) or httpx.Response(204)))
+        key = c.post("/api/v1/apps", json={"name": "Hooks", "scopes": ["meetings:read"]}).json()["key"]
+        hook = c.post("/api/v1/me/webhooks", json={"url": "https://example.test/pip", "events": ["recording.stopped"]},
+                      headers=_bearer(key)).json()
+        assert hook["secret"].startswith("whsec_")
+        svc._meeting_event("meeting_updated", {"id": "m_1", "status": "TRANSCRIBING", "progress": 0.5})  # no event
+        svc._meeting_event("meeting_updated", {"id": "m_1", "status": "QUEUED"})
+        svc.webhooks.wait_idle()
+        assert len(got) == 1
+        body = got[0].content
+        assert got[0].headers["x-pip-event"] == "recording.stopped"
+        want = "sha256=" + hmac.new(hook["secret"].encode(), body, hashlib.sha256).hexdigest()
+        assert got[0].headers["x-pip-signature"] == want == sign(hook["secret"], body)
+        assert json.loads(body)["data"] == {"meeting_id": "m_1"}
+        listed = c.get("/api/v1/me/webhooks", headers=_bearer(key)).json()["webhooks"]
+        assert listed[0]["last_status"] == 204 and "secret" not in listed[0]
+    assert event_for({"status": "READY", "progress": 1.0}) == "meeting.transcribed"
+    assert event_for({"status": "READY", "summary_status": "READY"}) == "meeting.summarized"
+    assert event_for({"status": "READY", "summary_status": "SUMMARIZING"}) is None
+
+
+def _mcp(c: TestClient, name: str, args: dict, headers: dict | None = None) -> str:  # type: ignore[type-arg]
+    r = c.post("/mcp", headers={"accept": "application/json, text/event-stream", **(headers or {})},
+               json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}})
+    assert r.status_code == 200, r.text
+    res = r.json()["result"]
+    return "\n".join(x.get("text", "") for x in res["content"]) + ("\n[error]" if res.get("isError") else "")
+
+
+def test_mcp_tools_use_the_api_and_respect_the_key(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    s = _settings(tmp_path)
+    with TestClient(create_app(s)) as c:
+        r = c.post("/mcp", headers={"accept": "application/json, text/event-stream"},
+                   json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+        names = {t["name"] for t in r.json()["result"]["tools"]}
+        assert {"list_meetings", "get_meeting", "search_meetings", "ask_meetings", "import_audio",
+                "start_recording", "stop_recording", "get_today"} <= names
+        assert _mcp(c, "list_meetings", {}) == "No meetings yet."
+        wav = _wav(tmp_path / "standup.wav")
+        assert "Imported as meeting" in _mcp(c, "import_audio", {"path": str(wav), "title": "Standup"})
+        assert "Standup" in _mcp(c, "list_meetings", {})
+        reader = c.post("/api/v1/apps", json={"name": "Reader", "scopes": ["meetings:read"]}).json()["key"]
+        out = _mcp(c, "import_audio", {"path": str(wav)}, _bearer(reader))
+        assert "[error]" in out and "meetings:write" in out
+        assert "Standup" in _mcp(c, "list_meetings", {}, _bearer(reader))
+    with TestClient(create_app(s), client=REMOTE) as r:
+        assert r.post("/mcp", json={}).status_code == 401  # MCP from the network needs a key
+
+
+def test_local_ca_is_name_constrained_and_covers_the_addresses(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from cryptography import x509
+
+    ca = LocalCA(tmp_path / "certs")
+    crt, _ = ca.ensure(["192.168.1.20"])
+    root = x509.load_pem_x509_certificate(ca.ca_crt.read_bytes())
+    nc = root.extensions.get_extension_for_class(x509.NameConstraints)
+    assert nc.critical and any(str(n.value) == "192.168.0.0/16" for n in nc.value.permitted_subtrees)
+    leaf = x509.load_pem_x509_certificate(crt.read_bytes())
+    ips = leaf.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(x509.IPAddress)
+    assert [str(i) for i in ips] == ["192.168.1.20"]
+    before = crt.read_bytes()
+    ca.ensure(["192.168.1.20"])
+    assert crt.read_bytes() == before  # same addresses: kept
+    ca.ensure(["192.168.1.20", "10.0.0.5"])
+    assert crt.read_bytes() != before  # a new address: re-made, same CA

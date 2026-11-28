@@ -646,3 +646,32 @@ random picks from a library.
   Qwen's values). qwen3:8b stays in the catalog and on disk; it can be removed in Settings.
 - **Not done:** Gemma's own sampling advice (temperature 1.0, top_k 64) was not tried. Neither was a prompt change to
   raise its action-item recall. Gemma 4's other sizes were not tested.
+
+## ADR-042 — Connected apps: keys with permissions, a home-network listener, webhooks and MCP
+- **Context:** the user wants anyone to be able to build their own iPhone/Android app (or script, or AI assistant)
+  and connect it to PIP on their own PC, without PIP shipping an app. Until now the API listened on 127.0.0.1 only
+  and had no authentication (only the desktop app used it).
+- **Decision:**
+  - *Keys:* `access/apps.py`. Each connected app or phone gets its own key (`pip_` + 40 random characters; only
+    the SHA-256 is stored, migration 011) with permissions `meetings:read`, `meetings:write`, `record`, `tasks`,
+    `events`. Keys come from *Settings > Connected apps* or from a one-time 8-character pairing code (10 min,
+    10 wrong codes lock pairing for 10 min) swapped at `POST /api/v1/pair`.
+  - *One guard for every route:* `access/guard.py` (ASGI). Callers on this PC without a key keep full access, but
+    the Host header must be local and a browser's Origin must be local (closes DNS-rebinding and cross-site
+    requests, which were open before). Calls with a key are checked against `apps.RULES`. Settings, the device,
+    firmware and the app list are never open to keys. Other machines need a key, except for the phone pages,
+    pairing, health and the API docs. A request through a tunnel on this PC (`X-Forwarded-For`,
+    `Tailscale-User-Login`) counts as remote.
+  - *Home network:* `access/lan.py`. A second uvicorn server (HTTPS, port 18424, off until turned on or a phone is
+    paired). The certificate comes from PIP's own CA, **name-constrained** to private ranges, `.local` and the PC's
+    name, so trusting it on a phone can't be abused for other sites. The server certificate is re-made when the
+    PC's addresses change.
+  - *Webhooks:* `access/webhooks.py`. Meeting events are POSTed with an HMAC-SHA256 signature and no meeting
+    content.
+  - *MCP:* `mcp_server.py` (MCP Python SDK 2.x `MCPServer`). Every tool calls the REST API (in-process over ASGI
+    with the caller's key, or over HTTP from the stdio launcher), so permissions are enforced in one place.
+    Served at `/mcp` (stateless, JSON responses) and over stdio (`PIP.exe --mcp`, `tools/pip_mcp.py`).
+- **Not chosen:** OAuth (no account server; pairing codes are simpler for a home device), MCP resources (a
+  resource callback can't see the caller's key, so it could leak transcripts to a key without `meetings:read`), and
+  plain HTTP on the network (phones need HTTPS for the microphone, and keys would travel in the clear).
+- **Guide for app builders:** `docs/API.md`.

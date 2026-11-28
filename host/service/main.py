@@ -9,13 +9,24 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from mcp.server.transport_security import TransportSecuritySettings
 
 from . import paths
-from .api import routes_ai, routes_alarms, routes_core, routes_device, routes_meetings, routes_more, routes_settings
+from .access.guard import AccessGuard
+from .api import routes_ai, routes_alarms, routes_apps, routes_core, routes_device, routes_meetings, routes_more, routes_settings
 from .config import Settings, get_settings
+from .mcp_server import asgi_client
+from .mcp_server import build as build_mcp
 from .services import Services
 
 UI_DIST = paths.ui_dist()
+PHONE_DIR = paths.phone_dir()
+API_DESCRIPTION = """PIP's local API: meetings, transcripts, summaries, recording, tasks and the calendar on this PC.
+
+**Connect your own app.** Make a pairing code in PIP (Settings > Connected apps), then `POST /api/v1/pair` with it
+to get your app's key. Send the key as `Authorization: Bearer pip_...` on every call (WebSockets: `?key=`).
+From another device use `https://<this PC>:18424` (turn on *Reachable on my home network*). The guide with
+examples is docs/API.md in the PIP repository."""
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
@@ -25,13 +36,21 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         svcs = services or Services(settings)
         app.state.services = svcs
+        svcs.lan.app = app
         await svcs.start()
+        if svcs.settings.prefs().get("lan_access"):
+            svcs.lan.start()
         try:
-            yield
+            async with mcp.session_manager.run():
+                yield
         finally:
             await svcs.stop()
 
-    app = FastAPI(title="PIP Host Service", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="PIP API", version="1.0.0", lifespan=lifespan, docs_url="/api/docs",
+                  openapi_url="/api/openapi.json", redoc_url=None, description=API_DESCRIPTION)
+    app.add_middleware(AccessGuard, keys=lambda: getattr(getattr(app.state, "services", None), "apps", None))
+    app.include_router(routes_apps.router)
+    app.include_router(routes_apps.public)
     app.include_router(routes_core.router)
     app.include_router(routes_more.router)
     app.include_router(routes_alarms.router)
@@ -43,6 +62,15 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     @app.websocket("/ws/events")
     async def ws_events(ws: WebSocket) -> None:
         await app.state.services.hub.serve(ws)
+
+    # MCP for AI assistants (mcp_server.py): its routes sit on this app, its session manager runs in the lifespan
+    mcp = build_mcp(asgi_client(app))
+    mcp_app = mcp.streamable_http_app(streamable_http_path="/mcp", stateless_http=True, json_response=True,
+                                      transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
+    app.router.routes.extend(mcp_app.routes)  # the access guard checks host, origin and keys instead
+
+    if PHONE_DIR.is_dir():
+        app.mount("/phone", StaticFiles(directory=PHONE_DIR, html=True), name="phone")
 
     if (UI_DIST / "index.html").exists():
         app.mount("/assets", StaticFiles(directory=UI_DIST / "assets"), name="assets")
