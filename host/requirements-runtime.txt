@@ -11,6 +11,7 @@ keyring>=25
 tzdata>=2024.1
 cryptography>=42  # away link: AES-GCM records (transport/away.py); home-network certificates (access/lan.py)
 mcp>=2.3,<3  # MCP server for AI assistants (mcp_server.py, ADR-042)
+soundcard>=0.4.3  # record meetings from this PC: microphones + WASAPI loopback (capture/pc.py, ADR-043)
 faster-whisper>=1.0
 onnx-asr==0.12.0
 # The GPU build of onnxruntime (same module, runs on the CPU too). Piper and faster-whisper ask for the CPU

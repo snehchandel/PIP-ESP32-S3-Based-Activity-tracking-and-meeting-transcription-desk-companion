@@ -64,6 +64,7 @@ CUT_SEARCH_S = 30.0             # ...cut at the quietest moment of the window's 
 STALE_RECORDING_S = 180.0       # no audio for this long: the device is gone, keep what we have
 SPEECH_MODELS = ("parakeet-tdt-0.6b-v3", "small.en", "medium.en", "large-v3-turbo", "large-v3")
 _DEFAULT_NAME = re.compile(r"^Speaker \d+$")
+DEVICE_STREAMS = 1_000_000   # stream ids below this are the PIP board's (u16); PC and phone recordings use higher ones
 UPGRADE_JOB = "~voiceprints"      # worker job: old MFCC voiceprints -> the speaker model
 MAX_GAP_CHUNKS = 30000          # a seq jump larger than this (10 min) is a restart, not lost audio
 VOICE_WAIT_S = 300.0            # a summary waits at most this long for a voice command to finish
@@ -245,15 +246,19 @@ class MeetingService:
             log.exception("calendar lookup for the meeting title failed")
         return f"Meeting · {local.strftime('%a %b')} {local.day}, {local.strftime('%H:%M')}"
 
-    def start(self, stream_id: int, started: datetime | None = None) -> str:
+    def start(self, stream_id: int, started: datetime | None = None, source: str = "DEVICE", title: str = "") -> str:
+        """A recording begins. `source`: DEVICE (the PIP board), PC (this PC's microphone, capture/pc.py), PHONE or
+        APP (streamed by a connected phone or app, capture/stream.py)."""
         started = started or datetime.now(UTC)
         self.dir.mkdir(parents=True, exist_ok=True)
-        mid = self.repo.create(self.default_title(started), utc_iso(started), self.m.tz.key, "")
+        name = " ".join(title.split())[:80] or self.default_title(started)
+        mid = self.repo.create(name, utc_iso(started), self.m.tz.key, "", source=source)
         path = self.dir / f"{mid}.wav"
         self.repo.update(mid, audio_path=str(path))
         with self._lock:
-            for old_sid, old in list(self._rec.items()):  # a new meeting while one is "open": the old one ended
-                self._finish(old_sid, old)
+            for old_sid, old in list(self._rec.items()):  # PIP starts a new meeting while one is "open": it ended
+                if source == "DEVICE" and old_sid < DEVICE_STREAMS:
+                    self._finish(old_sid, old)
             self._rec[stream_id] = _Recording(mid, path)
         with self.m.lock:  # a focus step waits while the meeting runs
             if self.m.timer.state == "RUNNING":
@@ -711,15 +716,49 @@ class MeetingService:
         return done
 
     def _assign_speakers(self, mid: str, segments: list[dict[str, Any]], num_speakers: int | None) -> None:
-        feats = [np.array(s["embedding"]) if s.get("embedding") else None for s in segments]
-        d = diarize.diarize(feats, [s["end_s"] - s["start_s"] for s in segments], num_speakers)
-        known = diarize.match_profiles(d, self.repo.profiles(with_embeddings=True))
-        for s, lab in zip(segments, d.labels, strict=True):
+        """Who said each line. A PC recording with both tracks (capture/pc.py) is split first: lines louder on the
+        microphone are the room, lines louder in the PC's sound are the call, and the two sides are clustered
+        separately, so a voice on the call never merges with one in the room. Forcing the number of people
+        (Detect again) clusters everything together."""
+        profiles = self.repo.profiles(with_embeddings=True)
+        sides = self._sides(mid, segments) if num_speakers is None else None
+        groups = [["room", "call"], sides] if sides and len(set(sides)) == 2 else [["all"], ["all"] * len(segments)]
+        labels = [0] * len(segments)
+        known: dict[int, dict[str, Any]] = {}
+        side_of: dict[int, str] = {}
+        offset = 0
+        for g in groups[0]:
+            idx = [i for i, x in enumerate(groups[1]) if x == g]
+            if not idx:
+                continue
+            feats = [np.array(segments[i]["embedding"]) if segments[i].get("embedding") else None for i in idx]
+            d = diarize.diarize(feats, [segments[i]["end_s"] - segments[i]["start_s"] for i in idx], num_speakers)
+            for c, prof in diarize.match_profiles(d, profiles).items():
+                known[c + offset] = prof
+            for i, lab in zip(idx, d.labels, strict=True):
+                labels[i] = lab + offset
+            n_g = max(d.labels) + 1 if d.labels else 0
+            side_of.update({c + offset: g for c in range(n_g)})
+            offset += n_g
+        for s, lab in zip(segments, labels, strict=True):
             s["speaker_key"] = f"S{lab + 1}"
-        n = max(d.labels) + 1 if d.labels else 0
         speakers = [{"key": f"S{i + 1}", "name": known[i]["name"] if i in known else speaker_label(i + 1),
-                     "profile_id": known[i]["id"] if i in known else None, "auto": i in known} for i in range(n)]
+                     "profile_id": known[i]["id"] if i in known else None, "auto": i in known} for i in range(offset)]
+        room = [i for i in range(offset) if side_of.get(i) == "room"]
+        me = self.my_name()
+        if len(room) == 1 and room[0] not in known and me:  # one voice on this PC's microphone: the user
+            speakers[room[0]]["name"] = me
         self.repo.replace_transcript(mid, segments, speakers)
+
+    def _sides(self, mid: str, segments: list[dict[str, Any]]) -> list[str] | None:
+        """"room" / "call" per line for a PC recording that kept both tracks, else None."""
+        from ..capture.pc import channel_of
+
+        tracks = self.dir / f"{mid}.tracks.raw"
+        if not tracks.exists():
+            return None
+        out = [channel_of(tracks, s["start_s"], s["end_s"]) for s in segments]
+        return None if any(x is None for x in out) else [str(x) for x in out]
 
     def retranscribe(self, mid: str, model: str | None = None, num_speakers: int | None = None) -> dict[str, Any]:
         """Transcribe a meeting again, optionally with another speech model (this meeting only). Names the user
@@ -1114,6 +1153,7 @@ class MeetingService:
                 self._sq.remove(mid)
         try:
             Path(m["audio_path"]).unlink(missing_ok=True)
+            (self.dir / f"{mid}.tracks.raw").unlink(missing_ok=True)  # a PC recording's separate tracks
         except OSError:
             log.warning("could not delete %s", m["audio_path"])
         vault = self.vault()

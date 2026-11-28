@@ -19,6 +19,8 @@ from .alarms.audio import AlarmAudio
 from .alarms.nudges import NudgeScheduler
 from .alarms.scheduler import AlarmScheduler
 from .api.ws import WsHub
+from .capture.pc import PcRecorder
+from .capture.stream import StreamRecorder
 from .config import Settings
 from .device.firmware import FirmwareUpdater
 from .device.link import DeviceLink, make_transport
@@ -97,6 +99,8 @@ class Services:
                                        parakeet_dir=Path(settings.pip_parakeet_dir) if settings.pip_parakeet_dir else None,
                                        default_template=lambda: str(self.settings.prefs().get("summary_template") or "pip"))
         self.stt.cleanup = self.transcript_cleanup()
+        self.pc_recorder = PcRecorder(self.meetings, self.hub.publish)  # this PC's microphone + sound (ADR-043)
+        self.streams = StreamRecorder(self.meetings, self.hub.publish)  # phones and apps over /ws/record
         self.voice.meetings = self.meetings
         self.stt.vocabulary = self.meetings.stt.vocabulary = self.vocabulary()
         self.nudges = NudgeScheduler(self.manager)
@@ -355,6 +359,8 @@ class Services:
             errors.report(self.db, "alarm", "Post-scheduling step failed", str(e), e)
 
     async def stop(self) -> None:
+        if self.pc_recorder.active:  # quitting PIP mid-meeting keeps what was recorded
+            await asyncio.to_thread(self.pc_recorder.stop)
         self.lan.stop()
         self.weather.stop()
         if self._ticker:

@@ -13,7 +13,17 @@ from mcp.server.transport_security import TransportSecuritySettings
 
 from . import paths
 from .access.guard import AccessGuard
-from .api import routes_ai, routes_alarms, routes_apps, routes_core, routes_device, routes_meetings, routes_more, routes_settings
+from .api import (
+    routes_ai,
+    routes_alarms,
+    routes_apps,
+    routes_core,
+    routes_device,
+    routes_meetings,
+    routes_more,
+    routes_recording,
+    routes_settings,
+)
 from .config import Settings, get_settings
 from .mcp_server import asgi_client
 from .mcp_server import build as build_mcp
@@ -51,6 +61,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.add_middleware(AccessGuard, keys=lambda: getattr(getattr(app.state, "services", None), "apps", None))
     app.include_router(routes_apps.router)
     app.include_router(routes_apps.public)
+    app.include_router(routes_recording.router)
+    app.include_router(routes_recording.ws_router)
     app.include_router(routes_core.router)
     app.include_router(routes_more.router)
     app.include_router(routes_alarms.router)
