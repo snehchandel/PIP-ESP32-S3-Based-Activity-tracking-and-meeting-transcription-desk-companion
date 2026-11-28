@@ -52,6 +52,9 @@ class Stack:
 
     def start(self) -> None:
         self.start_sim()
+        prefs = Path(self.tmp) / "prefs.json"
+        if not prefs.exists():  # the first-run setup wizard would cover every view; the flows below start set up
+            prefs.write_text('{"onboarding_done": true}', encoding="utf-8")
         env = dict(os.environ, PIP_DB_PATH=str(Path(self.tmp) / "e2e.db"), PIP_TRANSPORT="sim",
                    PIP_SIM_ADDR=f"127.0.0.1:{self.sim_port}", PIP_HOST_PORT=str(self.port), MOONSHOT_API_KEY="test-key",
                    MOONSHOT_BASE_URL=self.kimi.base_url, PIP_LOCAL_AI_URL=self.ollama.url, PIP_WEATHER="0",

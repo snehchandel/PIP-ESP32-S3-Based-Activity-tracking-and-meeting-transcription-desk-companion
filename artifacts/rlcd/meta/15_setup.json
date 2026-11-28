@@ -1,0 +1,17 @@
+{
+  "screen": "15_setup",
+  "render_ms": 0.1400,
+  "boxes": [
+    {"name": "top_left", "x": 8, "y": 3, "w": 87, "h": 29, "parent": -1},
+    {"name": "top_right", "x": 161, "y": 5, "w": 231, "h": 26, "parent": -1},
+    {"name": "mascot_stage", "x": 4, "y": 38, "w": 144, "h": 224, "parent": -1},
+    {"name": "primary_text", "x": 154, "y": 40, "w": 139, "h": 24, "parent": -1},
+    {"name": "qr", "x": 148, "y": 66, "w": 132, "h": 132, "parent": -1},
+    {"name": "steps", "x": 284, "y": 70, "w": 108, "h": 120, "parent": -1},
+    {"name": "hotspot", "x": 154, "y": 200, "w": 238, "h": 15, "parent": -1},
+    {"name": "setup_status", "x": 154, "y": 216, "w": 238, "h": 24, "parent": -1},
+    {"name": "bottom_bar", "x": 0, "y": 264, "w": 400, "h": 36, "parent": -1},
+    {"name": "bar_hints", "x": 8, "y": 274, "w": 91, "h": 15, "parent": 8},
+    {"name": "bar_status", "x": 306, "y": 273, "w": 86, "h": 18, "parent": 8}
+  ]
+}

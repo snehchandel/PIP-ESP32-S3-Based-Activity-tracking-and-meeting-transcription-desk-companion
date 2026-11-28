@@ -59,6 +59,19 @@ static void sim_capture(void *ctx, bool start, uint32_t stream_id)
     }
 }
 
+/* setup screen in the simulator: no radio, so show what PIP would (a hotspot name, a code) */
+static void sim_setup(void *ctx, int mode)
+{
+    sim_t *sim = (sim_t *)ctx;
+    if (mode == 1) {
+        app_setup_update(&sim->app, 1, 600, "PIP-5e1d", "K7QM2XRA", "", "");
+    } else if (mode == 2) {
+        app_setup_update(&sim->app, 1, 120, "", "", "", "");
+    } else if (mode == 3) {
+        app_setup_update(&sim->app, 1, 600, "", "", "ABCD-EFGH-JK23", "pip-5e1d.local");
+    }
+}
+
 static void sim_play(void *ctx, uint8_t type, const uint8_t *payload, uint16_t len)
 {
     (void)ctx;
@@ -170,7 +183,7 @@ int sim_tcp_run(const char *host, int port, const char *offline_events)
         return 1;
     }
     S.client = SIM_SOCK_INVALID;
-    app_io_t io = {&S, sim_send, sim_chime, sim_capture, sim_diag, sim_play};
+    app_io_t io = {&S, sim_send, sim_chime, sim_capture, sim_diag, sim_play, sim_setup};
     uint32_t now = sim_now_ms();
     app_init(&S.app, &io, now, (uint32_t)time(NULL), true);
     app_set_epoch(&S.app, (uint32_t)time(NULL));

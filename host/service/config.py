@@ -106,6 +106,19 @@ class Settings(BaseSettings):
         except ValueError:
             return None
 
+    def set_link_token(self, token: bytes) -> None:
+        """Store the token PIP gave this PC when it was paired over Wi-Fi (device/pair.py, ADR-045)."""
+        hexed = token.hex()
+        if self.pip_use_keyring:
+            try:
+                import keyring
+
+                keyring.set_password(KEYRING_SERVICE, "PIP_LINK_TOKEN", hexed)
+                return
+            except Exception:
+                pass
+        self.save_prefs(link_token=hexed)
+
     def wifi_hosts(self) -> list[str]:
         """Where to find PIP on the LAN: last IP it reported, then its mDNS name."""
         net = self.prefs().get("device_net") or {}

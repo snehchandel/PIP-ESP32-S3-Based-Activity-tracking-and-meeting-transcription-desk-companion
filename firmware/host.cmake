@@ -20,6 +20,8 @@ set(CORE_SRC
     ${FW}/components/ui_core/ui_screens_a.c
     ${FW}/components/ui_core/ui_screens_b.c
     ${FW}/components/ui_core/ui_screens_c.c
+    ${FW}/components/ui_core/ui_screens_d.c
+    ${FW}/components/ui_core/qrcodegen.c
     ${FW}/components/ui_core/ui_mascot.c
     ${FW}/components/ui_core/ui_draw_ext.c
     ${FW}/components/ui_core/ui_props.c

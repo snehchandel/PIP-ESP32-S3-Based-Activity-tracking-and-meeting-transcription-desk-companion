@@ -163,7 +163,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
               {st?.pip.connected ? <><Check size={16} aria-hidden /> PIP is connected ({st.pip.transport === "USB_HARDWARE" ? "USB cable" : st.pip.transport.toLowerCase()}).</>
                 : <><Loader2 size={14} className="animate-spin" aria-hidden /> Waiting for PIP… plug it in with a USB-C data cable.</>}</p>
             {st?.pip.connected && <ConnectionCard />}
-            <p className="mt-3 text-xs text-muted">No PC at hand? PIP can also join Wi-Fi by itself: hold <b>BOOT + KEY</b> for 5 seconds, then scan the QR code on its screen with your phone.</p>
+            <p className="mt-3 text-xs text-muted">No cable at hand? PIP can join Wi-Fi with your phone: on PIP, hold <b>BOOT</b> for a second on the home screen, pick <b>Wi-Fi with my phone</b> and scan the QR code on its screen. Then pair this PC under Device › Pair over Wi-Fi.</p>
           </Shell>)}
 
         {id === "phone" && (

@@ -43,4 +43,15 @@ bool net_link_client_ready(void);
 /* JSON fragment (no braces) for DIAG_REPORT: "wifi":{...} */
 int net_link_status_json(char *out, size_t cap);
 
+/* Setup without the PC app (ADR-045). app_main stores configs the setup produces (a network, a new token). */
+typedef void (*net_save_fn_t)(const dev_config_t *cfg, unsigned changed);
+void net_link_set_save(net_save_fn_t fn);
+void net_link_setup(int mode); /* 0 stop, 1 hotspot + setup page for a phone, 2 WPS, 3 show a pairing code */
+typedef struct {
+    int mode, status; /* status: ui_setup_status_t */
+    uint16_t left_s;
+    char ssid[24], pass[16], code[16], detail[48];
+} net_setup_t;
+void net_link_setup_get(net_setup_t *out);
+
 #endif

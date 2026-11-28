@@ -230,6 +230,7 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     assert len(m["speakers"]) == 2, [s["name"] for s in m["speakers"]]
     page.goto(base + "/meetings")
     page.get_by_role("button", name="Launch check", exact=False).first.click()
+    page.get_by_role("tab", name="Speakers", exact=False).click()
     page.get_by_label("Name for Speaker 01").fill("Priya")
     page.get_by_label("Name for Speaker 01").press("Enter")
     stack.wait(lambda: any(s["name"] == "Priya" for s in stack.http.get(f"/api/v1/meetings/{mid}").json()["speakers"]),
@@ -237,13 +238,20 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_text("Priya").first.wait_for()
     stack.wait(lambda: stack.http.get(f"/api/v1/meetings/{mid}").json()["summary_status"] == "READY", 30,
                "summarised on this PC")
+    page.get_by_role("tab", name="Summary", exact=True).click()
     page.get_by_text("Summary by this PC").wait_for()
-    page.get_by_label("Question or words to find").fill("Who is sending the Q3 budget?")
+    # another summary format: only the format step reruns, the sections appear, action items stay
+    page.get_by_label("Format").select_option("standup")
+    page.get_by_text("Per person", exact=True).wait_for(timeout=30000)
+    page.get_by_label("Search all meetings or ask a question").fill("Who is sending the Q3 budget?")
     page.get_by_role("button", name="Ask", exact=True).click()
     page.get_by_text("Answered by this PC").wait_for()
     page.screenshot(path=str(OUT / "1440x900/meeting_review.png"), full_page=True)
+    page.get_by_role("button", name="Transcribe again").click()  # the dialog opens with the speech models
+    page.get_by_label("Speech model").wait_for()
+    page.get_by_role("button", name="Cancel").click()
     # Graph tab: the meeting, its summary and Priya are nodes; meeting -> transcript, summary, person -> back to the list
-    page.get_by_role("button", name="Show in graph").click()
+    page.get_by_role("button", name="Graph", exact=True).click()
     page.get_by_role("tab", name="Graph", selected=True).wait_for()
     page.get_by_label("Transcript", exact=True).get_by_text("pricing", exact=False).first.wait_for()
     page.get_by_role("button", name="Summary", exact=True).click()
@@ -262,7 +270,7 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
         if v["name"] == "Priya":
             stack.http.delete(f"/api/v1/voices/{v['id']}")
     return [("meetings: imported 2-voice recording -> Whisper transcript with 2 speakers -> named in the UI -> "
-             "summarised on this PC (fake local AI) -> question answered -> graph: transcript, summary, person, "
+             "summarised on this PC (fake local AI) -> stand-up format -> question answered -> graph: transcript, summary, person, "
              "back to the list -> exported")]
 
 

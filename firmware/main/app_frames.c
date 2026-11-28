@@ -108,8 +108,8 @@ void app_apply_ui_update(app_t *a, const char *j, size_t n)
                 m->state = ns;
                 m->error_title[0] = m->error_text[0] = 0;
             }
-        } else if (m->state == UI_STATE_VOICE_PICK) {
-            /* device-local picker: keep it until the user decides */
+        } else if (m->state == UI_STATE_VOICE_PICK || m->state == UI_STATE_SETUP) {
+            /* device-local picker / setup: keep it until the user decides */
         } else if (!(m->state == UI_STATE_LISTENING && ns != UI_STATE_LISTENING)) {
             m->state = ns; /* never let a stale host state interrupt an active local voice capture */
         }

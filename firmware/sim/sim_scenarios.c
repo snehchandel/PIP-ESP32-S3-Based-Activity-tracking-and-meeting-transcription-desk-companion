@@ -126,6 +126,15 @@ void sim_scenario(ui_screen_t s, ui_model_t *m)
         m->listen_elapsed_s = 23u * 60u + 7u;
         m->audio_level = 4;
         break;
+    case SCREEN_SETUP: /* Wi-Fi with a phone: PIP's hotspot as a QR code, a phone already connected */
+        m->state = UI_STATE_SETUP;
+        m->has_active_step = false;
+        m->setup_mode = SETUP_WIFI;
+        m->setup_status = SETUP_ST_PHONE;
+        m->setup_left_s = 540;
+        snprintf(m->setup_ssid, sizeof m->setup_ssid, "PIP-5e1d");
+        snprintf(m->setup_pass, sizeof m->setup_pass, "K7QM2XRA");
+        break;
     case SCREEN_ERROR:
         m->state = UI_STATE_ERROR_RECOVERABLE;
         snprintf(m->error_title, sizeof m->error_title, "AI has left the device");

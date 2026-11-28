@@ -62,7 +62,39 @@ export function ConnectionCard() {
         <p className="text-xs text-muted">{onUsb ? "Do this once with the USB cable plugged in: it also pairs PIP with this PC. Afterwards you can unplug PIP and power it from any USB charger — it reconnects over Wi-Fi."
           : "2.4 GHz networks only, up to 5 saved. Add the office Wi-Fi or your phone's hotspot before you take PIP there. Passwords are sent to PIP and never stored on this PC."}</p>
       </form>
+      <p className="mt-3 text-xs text-muted">No PC app at hand? On PIP, hold <b>BOOT</b> for a second on the home screen and pick
+        <b> Wi-Fi with my phone</b>: scan the QR code on its screen and choose your network on your phone.</p>
+      {!(n?.paired_on_pc && w.paired) && <PairOverWifi onDone={() => void api.network().then(setN)} />}
     </Card>
+  );
+}
+
+/** Pair this PC with a PIP that is already on Wi-Fi, without the cable (ADR-045): PIP shows a 12-character code. */
+function PairOverWifi({ onDone }: { onDone: () => void }) {
+  const { run } = useLive();
+  const [code, setCode] = useState("");
+  const [host, setHost] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [ok, setOk] = useState("");
+  return (
+    <form className="mt-4 space-y-2 border-t border-line pt-3" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      const r = await run(() => api.pairDevice(code.trim(), host.trim()));
+      setBusy(false);
+      if (r) { setOk(`Paired with PIP at ${r.host}.`); setCode(""); onDone(); }
+    }}>
+      <h3 className="text-sm font-bold">Pair over Wi-Fi (no cable)</h3>
+      <p className="text-xs text-muted">On PIP: hold <b>BOOT</b> on the home screen, pick <b>Pair a PC</b>. Type the code and the address it shows.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div><Label htmlFor="pair-code">Code on PIP</Label><Input id="pair-code" value={code} placeholder="ABCD-EFGH-JK23" autoComplete="off"
+          className="font-mono uppercase" onChange={(e) => setCode(e.target.value)} /></div>
+        <div><Label htmlFor="pair-host">PIP's address</Label><Input id="pair-host" value={host} placeholder="pip-ab12.local" autoComplete="off"
+          onChange={(e) => setHost(e.target.value)} /></div>
+      </div>
+      <Button type="submit" disabled={busy || code.replace(/[^A-Za-z0-9]/g, "").length !== 12}>{busy ? "Pairing…" : "Pair"}</Button>
+      {ok && <p role="status" className="text-sm text-sage">{ok}</p>}
+    </form>
   );
 }
 

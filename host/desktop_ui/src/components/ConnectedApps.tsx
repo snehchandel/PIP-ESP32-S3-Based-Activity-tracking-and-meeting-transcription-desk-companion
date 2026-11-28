@@ -55,7 +55,7 @@ function AddAppDialog({ info, open, onOpenChange, onDone }: { info: AppsInfo; op
           <div><Label htmlFor="app-name">Name</Label><Input id="app-name" value={name} placeholder="e.g. My meeting app" onChange={(e) => setName(e.target.value)} /></div>
           <fieldset><legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">It may</legend>
             <div className="space-y-1.5">{Object.entries(info.scopes).map(([s, what]) => (
-              <label key={s} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={scopes.includes(s)} onChange={() => toggle(s)} />
+              <label key={s} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" aria-label={s} checked={scopes.includes(s)} onChange={() => toggle(s)} />
                 <span><code className="text-xs">{s}</code> - {what}</span></label>))}</div></fieldset>
           <div className="flex justify-end gap-2">
             <Button onClick={close}>Cancel</Button>
@@ -115,7 +115,7 @@ export function ConnectedAppsCard() {
         <div className="space-y-2">
           <h3 className="flex items-center gap-1.5 text-sm font-bold"><Wifi size={14} aria-hidden /> Home network</h3>
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={lan.enabled} disabled={busy}
+            <input type="checkbox" className="mt-1" checked={lan.enabled} disabled={busy} aria-label="Reachable on my home network"
               onChange={async (e) => { setBusy(true); await run(() => api.setLan(e.target.checked)); setBusy(false); load(); }} />
             <span>Reachable on my home network <span className="block text-xs text-muted">HTTPS on port {lan.port}. Every call needs a key; this PC's own app stays private.</span></span>
           </label>

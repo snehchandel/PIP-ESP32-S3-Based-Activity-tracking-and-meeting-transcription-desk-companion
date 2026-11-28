@@ -21,9 +21,15 @@
 #include "freertos/task.h"
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
+#include "dev_portal.h"
+#include "esp_wps.h"
+#include "mbedtls/ecdh.h"
+#include "mbedtls/ecp.h"
 #include "mbedtls/gcm.h"
 #include "mbedtls/md.h"
+#include "mbedtls/sha256.h"
 #include "mdns.h"
+#include "ui_model.h"
 
 static const char *TAG = "net";
 
@@ -90,6 +96,20 @@ static esp_tls_t *s_tls;            /* away link over TLS (Tailscale Funnel ...)
 #define RECV_ERR (-2)
 
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
+static int json_safe(char *dst, size_t cap, const char *src);
+static void start_join(void);
+/* setup without the PC app (ADR-045): state shared with the Wi-Fi event handler; the code is further down */
+static volatile int s_setup;          /* 0 off, 1 hotspot for a phone, 2 WPS, 3 pairing code */
+static volatile int s_sst;            /* ui_setup_status_t */
+static uint32_t s_setup_until;        /* the hotspot / WPS / code ends then */
+static uint32_t s_setup_close_at;     /* hotspot: close it this long after PIP joined (the phone reads the result) */
+static char s_ap_ssid[16], s_ap_pass[12], s_code[16], s_sdetail[48], s_force[33];
+static uint8_t s_join_fails, s_pair_fails;
+static volatile bool s_wps_on, s_sta_paused, s_portal_scanning;
+static void setup_fail(const char *why);
+static bool setup_join(const char *ssid, const char *pass);
+static void wps_stop(void);
+static bool save_cfg(const dev_config_t *c, unsigned changed);
 /* USB starts before Wi-Fi: DIAG / DEVICE_CONFIG over the cable can reach us before net_link_init() made the lock
  * (only the USB rx task touches s_cfg until then, so no lock is needed yet) */
 static void cfg_lock(void)
@@ -141,7 +161,16 @@ static void start_join(void)
 {
     cfg_lock();
     int n = s_cfg.n_nets;
+    int forced = s_force[0] ? dev_net_find(&s_cfg, s_force) : -1;
     cfg_unlock();
+    if (s_sta_paused || s_wps_on) {
+        return; /* setup owns the radio (hotspot waiting for a phone, or WPS) */
+    }
+    if (forced >= 0) {
+        s_state = NET_CONNECTING;
+        join(forced); /* the network the user just picked during setup */
+        return;
+    }
     if (n == 0) {
         s_state = NET_OFF;
         s_cur = -1;
@@ -192,10 +221,56 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         start_join();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_SCAN_DONE) {
+        if (s_portal_scanning) { /* the setup page's own scan: not a pick of the strongest network */
+            s_portal_scanning = false;
+            return;
+        }
         on_scan_done();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
+        if (s_setup == 1 && s_sst == SETUP_ST_WAITING) {
+            s_sst = SETUP_ST_PHONE;
+        }
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_WPS_ER_SUCCESS) {
+        const wifi_event_sta_wps_er_success_t *e = (const wifi_event_sta_wps_er_success_t *)data;
+        char ssid[33] = "", pass[65] = "";
+        if (e && e->ap_cred_cnt > 0) {
+            snprintf(ssid, sizeof ssid, "%.32s", (const char *)e->ap_cred[0].ssid);
+            snprintf(pass, sizeof pass, "%.64s", (const char *)e->ap_cred[0].passphrase);
+        } else {
+            wifi_config_t wc;
+            esp_wifi_get_config(WIFI_IF_STA, &wc);
+            snprintf(ssid, sizeof ssid, "%.32s", (const char *)wc.sta.ssid);
+            snprintf(pass, sizeof pass, "%.64s", (const char *)wc.sta.password);
+        }
+        wps_stop();
+        if (!ssid[0] || !setup_join(ssid, pass)) {
+            setup_fail("The router's WPS answer was empty");
+        }
+        memset(pass, 0, sizeof pass);
+    } else if (base == WIFI_EVENT && (id == WIFI_EVENT_STA_WPS_ER_FAILED || id == WIFI_EVENT_STA_WPS_ER_TIMEOUT)) {
+        wps_stop();
+        setup_fail(id == WIFI_EVENT_STA_WPS_ER_TIMEOUT ? "No WPS signal from the router" : "The router refused WPS");
+        s_sta_paused = false;
+        start_join();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         s_ip[0] = 0;
         drop_client();
+        if (s_wps_on || s_sta_paused) {
+            return; /* setup owns the radio */
+        }
+        if (s_sst == SETUP_ST_JOINING && s_force[0] && ++s_join_fails >= 3) {
+            char why[64];
+            snprintf(why, sizeof why, "Couldn't join %.20s - check the password", s_force);
+            dev_config_t c;
+            cfg_lock();
+            c = s_cfg;
+            cfg_unlock();
+            dev_net_forget(&c, s_force); /* a wrong password isn't kept */
+            s_force[0] = 0;
+            setup_fail(why);
+            save_cfg(&c, DEVCFG_WIFI);
+            return;
+        }
         cfg_lock();
         int n = s_cfg.n_nets;
         cfg_unlock();
@@ -229,6 +304,14 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         s_backoff_ms = 2000;
         s_state = NET_UP;
         ESP_LOGI(TAG, "wifi up: %s (%s.local)", s_ip, s_host);
+        if ((s_setup == 1 || s_setup == 2) && s_sst == SETUP_ST_JOINING) {
+            snprintf(s_sdetail, sizeof s_sdetail, "%s", s_joined.ssid);
+            s_sst = SETUP_ST_JOINED;
+            if (s_setup == 1) {
+                s_setup_close_at = now_ms() + 15000u; /* let the phone's page read the result first */
+            }
+        }
+        s_force[0] = 0;
     }
 }
 
@@ -418,6 +501,391 @@ static bool raw_send(int c, uint8_t type, uint8_t flags, uint16_t seq, const uin
     return ok;
 }
 
+
+/* ---- setup without the PC app (ADR-045): PIP's hotspot + captive page, WPS, pairing a PC with a code ---------- */
+
+static net_save_fn_t s_save;          /* app_main: store a changed config in NVS and apply it */
+static esp_netif_t *s_ap_netif;
+static uint8_t s_pt[32 + 16 + 32 + 16 + 6]; /* pairing transcript: pc_pub | pc_nonce | dev_pub | dev_nonce | mac */
+static mbedtls_mpi s_pd;                     /* PIP's X25519 secret for the pairing in progress */
+static bool s_pchal;
+
+static const char ALPHA[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+static void rand_chars(char *out, int n)
+{
+    for (int i = 0; i < n; i++) {
+        out[i] = ALPHA[esp_random() % 32u];
+    }
+    out[n] = 0;
+}
+
+static void setup_fail(const char *why)
+{
+    snprintf(s_sdetail, sizeof s_sdetail, "%.47s", why);
+    s_sst = SETUP_ST_FAILED;
+}
+
+void net_link_set_save(net_save_fn_t fn) { s_save = fn; }
+
+static bool save_cfg(const dev_config_t *c, unsigned changed)
+{
+    if (!s_save) {
+        return false;
+    }
+    s_save(c, changed);
+    return true;
+}
+
+static int portal_scan_json(char *out, size_t cap)
+{
+    static wifi_ap_record_t aps[20];
+    s_portal_scanning = true;
+    wifi_scan_config_t sc = {0};
+    if (esp_wifi_scan_start(&sc, true) != ESP_OK) {
+        s_portal_scanning = false;
+        return 0;
+    }
+    uint16_t n = 20;
+    esp_wifi_scan_get_ap_records(&n, aps);
+    size_t o = (size_t)snprintf(out, cap, "{\"aps\":[");
+    int shown = 0;
+    for (int i = 0; i < n && o + 80 < cap; i++) {
+        char ssid[34];
+        json_safe(ssid, sizeof ssid, (const char *)aps[i].ssid);
+        if (!ssid[0] || strcmp(ssid, s_ap_ssid) == 0) {
+            continue;
+        }
+        bool dup = false;
+        for (int k = 0; k < i; k++) {
+            dup = dup || strcmp((const char *)aps[k].ssid, (const char *)aps[i].ssid) == 0;
+        }
+        if (dup) {
+            continue;
+        }
+        o += (size_t)snprintf(out + o, cap - o, "%s{\"ssid\":\"%s\",\"rssi\":%d,\"lock\":%s}", shown++ ? "," : "", ssid,
+                              aps[i].rssi, aps[i].authmode == WIFI_AUTH_OPEN ? "false" : "true");
+    }
+    o += (size_t)snprintf(out + o, cap - o, "]}");
+    return (int)o;
+}
+
+static int portal_status_json(char *out, size_t cap)
+{
+    static const char *const names[] = {"WAITING", "WAITING", "WAITING", "JOINING", "JOINED", "FAILED", "JOINED"};
+    char ssid[34], detail[50];
+    json_safe(ssid, sizeof ssid, s_force[0] ? s_force : s_joined.ssid);
+    json_safe(detail, sizeof detail, s_sst == SETUP_ST_FAILED ? s_sdetail : "");
+    return snprintf(out, cap, "{\"state\":\"%s\",\"ssid\":\"%s\",\"detail\":\"%s\"}", names[s_sst % 7], ssid, detail);
+}
+
+/* the page (or WPS) gave us a network: save it like one from the PC app and join exactly that one */
+static bool setup_join(const char *ssid, const char *pass)
+{
+    dev_config_t c;
+    cfg_lock();
+    c = s_cfg;
+    cfg_unlock();
+    if (!dev_net_add(&c, ssid, pass)) {
+        return false;
+    }
+    snprintf(s_force, sizeof s_force, "%s", ssid);
+    s_join_fails = 0;
+    s_sta_paused = false;
+    snprintf(s_sdetail, sizeof s_sdetail, "%s", ssid);
+    s_sst = SETUP_ST_JOINING;
+    return save_cfg(&c, DEVCFG_WIFI);
+}
+
+static const dev_portal_ops_t PORTAL = {portal_scan_json, portal_status_json, setup_join};
+
+static void ap_start(void)
+{
+    if (!s_ap_netif) {
+        s_ap_netif = esp_netif_create_default_wifi_ap();
+    }
+    snprintf(s_ap_ssid, sizeof s_ap_ssid, "PIP-%02x%02x", s_mac[4], s_mac[5]);
+    rand_chars(s_ap_pass, 8);
+    wifi_config_t ap = {0};
+    memcpy(ap.ap.ssid, s_ap_ssid, strlen(s_ap_ssid));
+    ap.ap.ssid_len = (uint8_t)strlen(s_ap_ssid);
+    memcpy(ap.ap.password, s_ap_pass, strlen(s_ap_pass));
+    ap.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    ap.ap.max_connection = 2;
+    ap.ap.channel = 6;
+    wifi_ap_record_t cur;
+    if (s_state == NET_UP && esp_wifi_sta_get_ap_info(&cur) == ESP_OK) {
+        ap.ap.channel = cur.primary; /* the radio has one channel: share the home network's */
+    }
+    esp_wifi_set_mode(WIFI_MODE_APSTA);
+    esp_wifi_set_config(WIFI_IF_AP, &ap);
+    if (!dev_portal_start(&PORTAL)) {
+        setup_fail("Couldn't start the setup page");
+        return;
+    }
+    s_sst = SETUP_ST_WAITING;
+}
+
+static void ap_stop(void)
+{
+    dev_portal_stop();
+    esp_wifi_set_mode(WIFI_MODE_STA);
+}
+
+static void wps_stop(void)
+{
+    if (s_wps_on) {
+        esp_wifi_wps_disable();
+        s_wps_on = false;
+    }
+}
+
+static void pair_clear(void)
+{
+    s_code[0] = 0;
+    s_pchal = false;
+    mbedtls_mpi_free(&s_pd);
+}
+
+void net_link_setup(int mode)
+{
+    if (!s_wifi_ready) {
+        return;
+    }
+    int was = s_setup;
+    s_setup = 0;
+    if (was == 1) {
+        ap_stop();
+    } else if (was == 2) {
+        wps_stop();
+    } else if (was == 3) {
+        pair_clear();
+    }
+    s_setup_close_at = 0;
+    s_force[0] = 0;
+    s_sdetail[0] = 0;
+    s_sst = SETUP_ST_STARTING;
+    uint32_t t = now_ms();
+    if (mode == 1) {
+        if (s_state != NET_UP) { /* nothing to keep: stop retrying so the radio stays on the hotspot's channel */
+            esp_timer_stop(s_retry);
+            s_sta_paused = true;
+            esp_wifi_disconnect();
+        }
+        s_setup = 1;
+        s_setup_until = t + 10u * 60u * 1000u;
+        ap_start();
+    } else if (mode == 2) {
+        esp_timer_stop(s_retry);
+        s_sta_paused = true;
+        drop_client();
+        esp_wifi_disconnect();
+        esp_wps_config_t wc = WPS_CONFIG_INIT_DEFAULT(WPS_TYPE_PBC);
+        s_setup = 2;
+        s_setup_until = t + 120u * 1000u;
+        if (esp_wifi_wps_enable(&wc) != ESP_OK || esp_wifi_wps_start(0) != ESP_OK) {
+            esp_wifi_wps_disable();
+            setup_fail("WPS didn't start");
+            return;
+        }
+        s_wps_on = true;
+        s_sst = SETUP_ST_WAITING;
+    } else if (mode == 3) {
+        s_setup = 3;
+        if (s_state != NET_UP) {
+            setup_fail("PIP isn't on Wi-Fi yet - set up Wi-Fi first");
+            return;
+        }
+        char raw[13];
+        rand_chars(raw, 12);
+        snprintf(s_code, sizeof s_code, "%.4s-%.4s-%.4s", raw, raw + 4, raw + 8);
+        snprintf(s_sdetail, sizeof s_sdetail, "%s.local %s", s_host, s_ip);
+        s_pair_fails = 0;
+        s_setup_until = t + 10u * 60u * 1000u;
+        s_sst = SETUP_ST_WAITING;
+    } else if (s_sta_paused) { /* setup closed: back to the saved networks */
+        s_sta_paused = false;
+        start_join();
+    }
+}
+
+void net_link_setup_get(net_setup_t *o)
+{
+    uint32_t t = now_ms();
+    o->mode = s_setup;
+    o->status = s_sst;
+    o->left_s = (uint16_t)((int32_t)(s_setup_until - t) > 0 ? (s_setup_until - t) / 1000u : 0u);
+    snprintf(o->ssid, sizeof o->ssid, "%s", s_setup == 1 ? s_ap_ssid : "");
+    snprintf(o->pass, sizeof o->pass, "%s", s_setup == 1 ? s_ap_pass : "");
+    snprintf(o->code, sizeof o->code, "%s", s_setup == 3 ? s_code : "");
+    snprintf(o->detail, sizeof o->detail, "%s", s_sdetail);
+}
+
+/* 1 Hz: timeouts, and closing the hotspot a little after PIP got online */
+static void setup_tick(void)
+{
+    uint32_t t = now_ms();
+    if (s_setup == 1 && s_setup_close_at && (int32_t)(t - s_setup_close_at) >= 0) {
+        s_setup_close_at = 0;
+        ap_stop();
+    }
+    bool waiting = s_sst == SETUP_ST_WAITING || s_sst == SETUP_ST_PHONE;
+    if (!s_setup || !waiting || (int32_t)(t - s_setup_until) < 0) {
+        return;
+    }
+    if (s_setup == 1) {
+        ap_stop();
+        setup_fail("Setup timed out - hold BOOT to try again");
+    } else if (s_setup == 2) {
+        wps_stop();
+        setup_fail("No WPS signal from the router");
+    } else if (s_setup == 3) {
+        pair_clear();
+        setup_fail("The code expired");
+    }
+    if (s_sta_paused) {
+        s_sta_paused = false;
+        start_join();
+    }
+}
+
+static int rng(void *ctx, unsigned char *buf, size_t len)
+{
+    esp_fill_random(buf, len);
+    return 0;
+}
+
+static void code_key(uint8_t out[32])
+{
+    uint8_t msg[10 + 12];
+    size_t n = 10;
+    memcpy(msg, "PIP-PAIR-C", 10);
+    for (const char *p = s_code; *p && n < sizeof msg; p++) {
+        if (*p != '-') {
+            msg[n++] = (uint8_t)*p;
+        }
+    }
+    mbedtls_sha256(msg, n, out, 0);
+}
+
+static bool label_mac(const uint8_t *key, const char *label, uint8_t out[32])
+{
+    uint8_t msg[10 + sizeof s_pt];
+    memcpy(msg, label, 10);
+    memcpy(msg + 10, s_pt, sizeof s_pt);
+    return hmac256(key, 32, msg, sizeof msg, out);
+}
+
+static void pair_result(int c, uint8_t status)
+{
+    raw_send(c, PIP_PAIR_RESULT, 0, 0, &status, 1);
+}
+
+/* PAIR_REQUEST: only while PIP shows a code. Answer with PIP's key and a tag only the right code produces. */
+static bool pair_challenge(int c, const uint8_t *req)
+{
+    if (s_setup != 3 || s_sst != SETUP_ST_WAITING || !s_code[0]) {
+        pair_result(c, 1);
+        return false;
+    }
+    mbedtls_ecp_group g;
+    mbedtls_ecp_point q;
+    mbedtls_ecp_group_init(&g);
+    mbedtls_ecp_point_init(&q);
+    mbedtls_mpi_free(&s_pd);
+    mbedtls_mpi_init(&s_pd);
+    uint8_t out[80], key[32];
+    size_t ol = 0;
+    bool ok = mbedtls_ecp_group_load(&g, MBEDTLS_ECP_DP_CURVE25519) == 0 &&
+              mbedtls_ecp_gen_keypair(&g, &s_pd, &q, rng, NULL) == 0 &&
+              mbedtls_ecp_point_write_binary(&g, &q, MBEDTLS_ECP_PF_UNCOMPRESSED, &ol, out, 32) == 0 && ol == 32;
+    mbedtls_ecp_point_free(&q);
+    mbedtls_ecp_group_free(&g);
+    if (!ok) {
+        pair_result(c, 1);
+        return false;
+    }
+    esp_fill_random(out + 32, 16);
+    memcpy(s_pt, req, 48);
+    memcpy(s_pt + 48, out, 48);
+    memcpy(s_pt + 96, s_mac, 6);
+    code_key(key);
+    ok = label_mac(key, "PIP-PAIR-D", out + 48);
+    memset(key, 0, sizeof key);
+    s_pchal = ok;
+    return ok && raw_send(c, PIP_PAIR_CHALLENGE, 0, 0, out, sizeof out);
+}
+
+/* PAIR_CONFIRM: the PC proves it has the code; PIP sends the link token, encrypted under the X25519 secret */
+static void pair_confirm(int c, const uint8_t *tagp)
+{
+    uint8_t key[32], want[32];
+    code_key(key);
+    bool good = label_mac(key, "PIP-PAIR-P", want) && same32(want, tagp);
+    memset(key, 0, sizeof key);
+    s_pchal = false;
+    if (!good) {
+        bool out = ++s_pair_fails >= 3;
+        pair_result(c, out ? 3 : 2);
+        if (out) {
+            pair_clear();
+            setup_fail("Wrong code 3 times - start again");
+        }
+        return;
+    }
+    mbedtls_ecp_group g;
+    mbedtls_ecp_point peer;
+    mbedtls_mpi z;
+    mbedtls_ecp_group_init(&g);
+    mbedtls_ecp_point_init(&peer);
+    mbedtls_mpi_init(&z);
+    uint8_t shared[32], k[32], res[1 + 12 + 32 + 16], token[32];
+    bool ok = mbedtls_ecp_group_load(&g, MBEDTLS_ECP_DP_CURVE25519) == 0 &&
+              mbedtls_ecp_point_read_binary(&g, &peer, s_pt, 32) == 0 &&
+              mbedtls_ecdh_compute_shared(&g, &z, &peer, &s_pd, rng, NULL) == 0 &&
+              mbedtls_mpi_write_binary_le(&z, shared, 32) == 0 && label_mac(shared, "PIP-PAIR-K", k);
+    mbedtls_mpi_free(&z);
+    mbedtls_ecp_point_free(&peer);
+    mbedtls_ecp_group_free(&g);
+    dev_config_t cfgc;
+    cfg_lock();
+    cfgc = s_cfg;
+    cfg_unlock();
+    bool new_token = !cfgc.has_token;
+    if (new_token) { /* never paired over USB: PIP makes the token now */
+        esp_fill_random(cfgc.token, sizeof cfgc.token);
+        cfgc.has_token = true;
+    }
+    memcpy(token, cfgc.token, sizeof token);
+    if (ok) {
+        mbedtls_gcm_context gcm;
+        mbedtls_gcm_init(&gcm);
+        res[0] = 0;
+        esp_fill_random(res + 1, 12);
+        ok = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, k, 256) == 0 &&
+             mbedtls_gcm_crypt_and_tag(&gcm, MBEDTLS_GCM_ENCRYPT, 32, res + 1, 12, s_pt, sizeof s_pt, token, res + 13, 16,
+                                       res + 45) == 0;
+        mbedtls_gcm_free(&gcm);
+    }
+    memset(shared, 0, sizeof shared);
+    memset(k, 0, sizeof k);
+    memset(token, 0, sizeof token);
+    pair_clear();
+    if (!ok) {
+        pair_result(c, 1);
+        setup_fail("Pairing failed - try again");
+        return;
+    }
+    raw_send(c, PIP_PAIR_RESULT, 0, 0, res, sizeof res);
+    s_sdetail[0] = 0;
+    s_sst = SETUP_ST_PAIRED;
+    ESP_LOGI(TAG, "a PC paired over Wi-Fi");
+    if (new_token) {
+        save_cfg(&cfgc, DEVCFG_TOKEN);
+    }
+    memset(&cfgc, 0, sizeof cfgc);
+}
+
 /* One PC session (LAN client or the dialed away link). Returns true if the PC authenticated. */
 static bool serve_session(int c, bool dialed)
 {
@@ -492,6 +960,16 @@ static bool serve_session(int c, bool dialed)
                 if (i + 1 < n && !open_records(buf + i + 1, (size_t)(n - i - 1))) {
                     s_client = -1;
                 }
+                break;
+            } else if (!dialed && f.type == PIP_PAIR_REQUEST && f.len == 48) {
+                if (!pair_challenge(c, f.payload)) {
+                    s_client = -1;
+                    break;
+                }
+                t0 = now_ms(); /* the PC answers right away; give it the usual 5 s from here */
+            } else if (!dialed && f.type == PIP_PAIR_CONFIRM && f.len == 32 && s_pchal) {
+                pair_confirm(c, f.payload);
+                s_client = -1; /* the PC reconnects and authenticates with the token */
                 break;
             } else {
                 ESP_LOGW(TAG, "rejected unauthenticated frame 0x%02x", f.type);
@@ -664,12 +1142,13 @@ static void server_task(void *arg)
 
 static void rssi_task(void *arg)
 {
-    for (;;) {
+    for (unsigned k = 0;; k++) {
         wifi_ap_record_t ap;
-        if (s_state == NET_UP && esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+        if (k % 5u == 0u && s_state == NET_UP && esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
             s_rssi = ap.rssi;
         }
-        vTaskDelay(pdMS_TO_TICKS(5000));
+        setup_tick();
+        vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
 
@@ -717,6 +1196,7 @@ void net_link_init(const dev_config_t *cfg, net_frame_cb_t cb, void *ctx, net_bu
     }
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL);
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL);
+    mbedtls_mpi_init(&s_pd);
     const esp_timer_create_args_t ta = {.callback = retry_cb, .name = "wifi_retry"};
     esp_timer_create(&ta, &s_retry);
     esp_wifi_set_storage(WIFI_STORAGE_RAM); /* credentials live in our own NVS namespace */
@@ -731,7 +1211,7 @@ void net_link_init(const dev_config_t *cfg, net_frame_cb_t cb, void *ctx, net_bu
         mdns_service_add(NULL, "_pip", "_tcp", PIP_TCP_PORT, txt, 1);
     }
     xTaskCreatePinnedToCore(server_task, "net_srv", 6144, NULL, 5, NULL, 0);
-    xTaskCreatePinnedToCore(rssi_task, "net_rssi", 2560, NULL, 2, NULL, 0);
+    xTaskCreatePinnedToCore(rssi_task, "net_rssi", 3072, NULL, 2, NULL, 0);
 }
 
 void net_link_apply(const dev_config_t *cfg, unsigned changed)

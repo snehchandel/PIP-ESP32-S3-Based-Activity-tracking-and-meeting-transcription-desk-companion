@@ -69,6 +69,9 @@ static void frame(app_t *a, uint8_t type, uint8_t flags, uint16_t seq, const cha
     app_on_frame(a, &f);
 }
 
+static int g_setup = -1;
+static void cap_setup(void *ctx, int mode) { g_setup = mode; }
+
 static void gesture(app_t *a, btn_id_t b, gesture_t g)
 {
     gesture_event_t e = {b, g, 0, a->now_ms};
@@ -79,7 +82,7 @@ static app_t A;
 
 int main(void)
 {
-    app_io_t io = {NULL, cap_send, cap_chime, cap_capture, NULL, cap_play};
+    app_io_t io = {NULL, cap_send, cap_chime, cap_capture, NULL, cap_play, cap_setup};
     app_init(&A, &io, 1000, 5, false);
     app_tick(&A, 1000);
     CHECK_EQ(A.m.link, LINK_STANDALONE);
@@ -552,5 +555,41 @@ int main(void)
     }
     CHECK_EQ(nudges, 0);
     CHECK_EQ(wraps, 1);
+
+    /* setup without the PC app (ADR-045): hold BOOT on the home screen, KEY moves, KEY hold starts, BOOT back */
+    lt_stop(&A.timer);
+    A.m.has_active_step = false;
+    A.m.page = PAGE_FOCUS;
+    A.m.state = UI_STATE_IDLE_READY;
+    gesture(&A, BTN_BOOT, GEST_RESCUE);
+    CHECK_EQ(A.m.state, UI_STATE_SETUP);
+    CHECK_EQ(A.m.setup_mode, SETUP_MENU);
+    gesture(&A, BTN_KEY, GEST_SHORT);
+    gesture(&A, BTN_KEY, GEST_SHORT);
+    CHECK_EQ(A.m.setup_choice, 2);
+    gesture(&A, BTN_KEY, GEST_HOLD_START); /* "Pair a PC": no voice picker here */
+    CHECK_EQ(A.m.state, UI_STATE_SETUP);
+    CHECK_EQ(A.m.setup_mode, SETUP_PAIR);
+    CHECK_EQ(g_setup, 3);
+    app_setup_update(&A, SETUP_ST_WAITING, 600, "", "", "ABCD-EFGH-JK23", "pip-ab12.local");
+    CHECK(strcmp(A.m.setup_code, "ABCD-EFGH-JK23") == 0);
+    const char *ui2 = "{\"rev\":90,\"ui_state\":\"IDLE_READY\",\"page\":\"FOCUS\"}";
+    frame(&A, PIP_UI_UPDATE, 0, 13000, ui2); /* the PC's snapshot doesn't kick PIP out of setup */
+    CHECK_EQ(A.m.state, UI_STATE_SETUP);
+    gesture(&A, BTN_BOOT, GEST_SHORT); /* cancel -> back to the menu, the device stops pairing */
+    CHECK_EQ(A.m.setup_mode, SETUP_MENU);
+    CHECK_EQ(g_setup, 0);
+    gesture(&A, BTN_KEY, GEST_SHORT); /* wraps to "Wi-Fi with my phone" */
+    gesture(&A, BTN_KEY, GEST_HOLD_START);
+    CHECK_EQ(g_setup, 1);
+    app_setup_update(&A, SETUP_ST_JOINED, 0, "PIP-ab12", "K7QM2XRA", "", "Home");
+    CHECK_EQ(A.m.setup_status, SETUP_ST_JOINED);
+    gesture(&A, BTN_BOOT, GEST_SHORT); /* done -> home */
+    CHECK_EQ(A.m.state, UI_STATE_IDLE_READY);
+    A.m.has_active_step = false; /* the PC's snapshot above still had a step: with one, BOOT hold cuts it in half */
+    gesture(&A, BTN_BOOT, GEST_RESCUE);
+    CHECK_EQ(A.m.state, UI_STATE_SETUP);
+    gesture(&A, BTN_BOOT, GEST_SHORT); /* back from the menu */
+    CHECK_EQ(A.m.state, UI_STATE_IDLE_READY);
     TT_DONE();
 }

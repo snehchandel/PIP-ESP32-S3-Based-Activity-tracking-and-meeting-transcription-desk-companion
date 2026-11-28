@@ -161,7 +161,7 @@ export function RecordPanel({ onOpen }: { onOpen: (id: string) => void }) {
                 </div>
               )}
               <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1" checked={pcSound} disabled={!src?.pc_sound.available}
+                <input type="checkbox" className="mt-1" aria-label="Also record what this PC plays" checked={pcSound} disabled={!src?.pc_sound.available}
                   onChange={(e) => setPcSound(e.target.checked)} />
                 <span><b>Also record what this PC plays</b> - the other people on a Teams, Zoom or Meet call.
                   <span className="block text-xs text-muted">Kept on its own track, so PIP can tell the people in the room from the people on the call.

@@ -79,6 +79,38 @@ async def set_wifi(body: WifiIn, req: Request) -> dict[str, Any]:
     return _network(s)
 
 
+class PairIn(BaseModel):
+    code: str = Field(min_length=12, max_length=20)
+    host: str = Field(default="", max_length=120)  # pip-xxxx.local or an IP (shown on PIP's pairing screen)
+
+
+@router.post("/device/pair")
+async def pair_over_wifi(body: PairIn, req: Request) -> dict[str, Any]:
+    """Pair this PC with PIP over Wi-Fi using the code on PIP's screen (no USB cable needed, ADR-045)."""
+    from ..device.pair import PairError, pair
+
+    s = svc(req)
+    hosts = [body.host.strip()] if body.host.strip() else s.settings.wifi_hosts()
+    if not hosts:
+        raise HTTPException(422, "Type PIP's address from its pairing screen (like pip-ab12.local).")
+    last = "PIP not found"
+    for host in hosts:
+        try:
+            got = await asyncio.to_thread(pair, host, body.code)
+        except PairError as e:
+            last = str(e)
+            if "reach" not in last:
+                break  # PIP answered: a wrong code etc. - don't try other addresses
+            continue
+        s.settings.set_link_token(got.token)
+        net = dict(s.settings.prefs().get("device_net") or {})
+        net["ip" if host[:1].isdigit() else "host"] = host
+        s.settings.save_prefs(device_net=net)
+        s.db.log("INFO", "device", "paired with PIP over Wi-Fi")
+        return {"paired": True, "host": host, "mac": got.mac}
+    raise HTTPException(409, last)
+
+
 @router.delete("/device/wifi")
 async def forget_wifi(req: Request, ssid: str | None = None) -> dict[str, Any]:
     """Forget one saved network (?ssid=...) or, without it, all of them."""

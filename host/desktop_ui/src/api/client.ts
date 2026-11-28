@@ -217,5 +217,6 @@ export const api = {
   mcpConfig: () => req<McpConfig>("GET", "/apps/mcp-config"),
   qrUrl: (text: string) => `${BASE}/apps/qr.svg?text=${encodeURIComponent(text)}`,
   setup: () => req<SetupStatus>("GET", "/setup"),
+  pairDevice: (code: string, host: string) => req<{ paired: boolean; host: string; mac: string }>("POST", "/device/pair", { code, host }),
   saveSetup: (done: boolean, record_with?: string[]) => req<{ done: boolean }>("PUT", "/setup", { done, record_with: record_with ?? null }),
 };

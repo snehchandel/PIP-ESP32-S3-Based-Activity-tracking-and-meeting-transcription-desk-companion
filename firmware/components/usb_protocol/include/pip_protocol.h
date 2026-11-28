@@ -37,6 +37,10 @@ typedef enum {
     PIP_CALENDAR_SYNC = 0x16,
     PIP_DEVICE_CONFIG = 0x17,  /* JSON: {"wifi":{"ssid","password"},"wifi_clear","token","wake":{"enabled","word"}} */
     PIP_AUTH_RESPONSE = 0x18,  /* Wi-Fi link: host -> device, HMAC-SHA256(link token, nonce) */
+    PIP_PAIR_REQUEST = 0x19,   /* Wi-Fi pairing (ADR-045), host -> device: PC X25519 key (32) + nonce (16) */
+    PIP_PAIR_CHALLENGE = 0x1A, /* device -> host: PIP X25519 key (32) + nonce (16) + HMAC(code key, "PIP-PAIR-D"|t) */
+    PIP_PAIR_CONFIRM = 0x1B,   /* host -> device: HMAC(code key, "PIP-PAIR-P"|transcript) (32) */
+    PIP_PAIR_RESULT = 0x1C,    /* device -> host: status (1) + GCM(ECDH key) of the link token: iv (12) + 32 + tag (16) */
     PIP_OTA_BEGIN = 0x20,      /* u32 image size, 32 B sha256, 32 B version string */
     PIP_OTA_DATA = 0x21,       /* u32 offset + image bytes */
     PIP_OTA_END = 0x22,        /* verify, switch boot slot, reboot */

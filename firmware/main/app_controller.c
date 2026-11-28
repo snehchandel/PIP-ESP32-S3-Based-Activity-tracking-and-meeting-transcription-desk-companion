@@ -11,7 +11,7 @@
 static const char *const STATE_NAMES[UI_STATE_COUNT] = {
     "IDLE_READY", "LISTENING", "TRANSCRIBING", "THINKING", "RUNNING", "PAUSED",
     "BREAK", "STEP_DONE", "ALARM_RINGING", "NEEDS_CONFIRMATION", "SLEEP", "ERROR_RECOVERABLE", "VOICE_PICK",
-    "MEETING"};
+    "MEETING", "SETUP"};
 
 const char *app_state_name(ui_state_t s) { return (unsigned)s < UI_STATE_COUNT ? STATE_NAMES[s] : "IDLE_READY"; }
 

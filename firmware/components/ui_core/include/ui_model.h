@@ -23,6 +23,7 @@ typedef enum {
     UI_STATE_ERROR_RECOVERABLE,
     UI_STATE_VOICE_PICK, /* device-local: choose what the voice message is about */
     UI_STATE_MEETING,    /* recording a meeting: streams until KEY is held again, no time limit */
+    UI_STATE_SETUP,      /* device-local: Wi-Fi from a phone (hotspot + QR), WPS, pair a PC (ADR-045) */
     UI_STATE_COUNT
 } ui_state_t;
 
@@ -33,6 +34,19 @@ typedef enum { TIMER_STOPPED = 0, TIMER_RUNNING = 1, TIMER_PAUSED = 2 } timer_st
 #define UI_AGENDA_MAX 8
 #define UI_VOICE_CHOICES 5 /* picker order: Calendar, Brain dump, Focus, Alarms, Meeting */
 #define UI_VOICE_MEETING 4 /* picker index (and protocol activity id) of "Meeting" */
+
+/* Setup (hold BOOT on the home screen): a menu, then one of three ways to get PIP online without the PC app */
+#define UI_SETUP_CHOICES 3
+typedef enum { SETUP_MENU = 0, SETUP_WIFI = 1, SETUP_WPS = 2, SETUP_PAIR = 3 } ui_setup_mode_t;
+typedef enum {
+    SETUP_ST_STARTING = 0, /* the hotspot / WPS / pairing is being started */
+    SETUP_ST_WAITING,      /* hotspot up, waiting for a phone / WPS running / code shown */
+    SETUP_ST_PHONE,        /* a phone joined PIP's hotspot */
+    SETUP_ST_JOINING,      /* joining the network the user picked */
+    SETUP_ST_JOINED,       /* on Wi-Fi now (setup_detail: network name) */
+    SETUP_ST_FAILED,       /* setup_detail: why */
+    SETUP_ST_PAIRED        /* a PC paired with the code */
+} ui_setup_status_t;
 
 typedef struct {
     char id[24];
@@ -85,6 +99,15 @@ typedef struct {
     bool voice_hands_free; /* recording ends on a pause (wake word), not on releasing KEY */
     char wake_label[16];  /* e.g. "Hi ESP" when the on-device wake word is on, "" otherwise */
 
+    uint8_t setup_mode;   /* ui_setup_mode_t */
+    uint8_t setup_choice; /* menu index 0..2 */
+    uint8_t setup_status; /* ui_setup_status_t */
+    uint16_t setup_left_s; /* seconds left (hotspot / WPS / code) */
+    char setup_ssid[24];  /* PIP's own hotspot, e.g. "PIP-ab12" */
+    char setup_pass[16];  /* its password (shown, and in the QR code) */
+    char setup_code[16];  /* pairing code "ABCD-EFGH-JK23" */
+    char setup_detail[48]; /* network joined / reason it failed / "pip-ab12.local 192.168.1.37" */
+
     char alarm_title[64];
     char alarm_hhmm[6];
     uint8_t alarm_audio; /* 0 chime, 1 voice */
@@ -134,6 +157,7 @@ typedef enum {
     SCREEN_VOICE_PICK,
     SCREEN_ERROR,
     SCREEN_MEETING,
+    SCREEN_SETUP,
     SCREEN_COUNT
 } ui_screen_t;
 
@@ -146,6 +170,7 @@ pip_expr_t ui_expr_for(const ui_model_t *m);
 pip_mode_t ui_mode_for(const ui_model_t *m);
 /* Picker labels and their protocol activity ids (0 brain dump, 1 calendar, 2 focus, 3 alarms, 4 meeting). */
 const char *ui_voice_choice_label(uint8_t choice);
+const char *ui_setup_choice_label(uint8_t choice);
 uint8_t ui_voice_choice_activity(uint8_t choice);
 
 #endif

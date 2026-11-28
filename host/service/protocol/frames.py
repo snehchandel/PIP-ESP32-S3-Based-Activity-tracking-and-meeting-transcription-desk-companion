@@ -38,6 +38,10 @@ class FrameType(IntEnum):
     CALENDAR_SYNC = 0x16
     DEVICE_CONFIG = 0x17
     AUTH_RESPONSE = 0x18
+    PAIR_REQUEST = 0x19      # Wi-Fi pairing with a code shown on PIP (ADR-045, device/pair.py)
+    PAIR_CHALLENGE = 0x1A
+    PAIR_CONFIRM = 0x1B
+    PAIR_RESULT = 0x1C
     OTA_BEGIN = 0x20
     OTA_DATA = 0x21
     OTA_END = 0x22

@@ -54,7 +54,7 @@ function SpeakerRow({ m, sp, others, reload }: { m: MeetingDetail; sp: Speaker; 
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-xs text-muted">
         <span className="tabular">{sp.segments} lines · {clock(sp.talk_s)}</span>
         {sp.auto && <Badge tone="sage" title="Named from a voice PIP remembers">recognised</Badge>}
-        {dirty && <label className="flex items-center gap-1"><input type="checkbox" checked={remember}
+        {dirty && <label className="flex items-center gap-1"><input type="checkbox" aria-label="Remember this voice" checked={remember}
           onChange={(e) => setRemember(e.target.checked)} /> Remember this voice</label>}
         {others.length > 0 && (
           <Select aria-label={`Merge ${sp.name} into another speaker`} className="ml-auto h-7 w-auto py-0 text-xs" value=""
@@ -437,7 +437,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
           <Select aria-label="Playback speed" value={rate} onChange={(e) => setRate(Number(e.target.value))} className="h-8 w-20 py-0 text-xs">
             {[0.75, 1, 1.25, 1.5, 2].map((r) => <option key={r} value={r}>{r}×</option>)}
           </Select>
-          <label className="flex items-center gap-1 text-xs text-muted"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow along</label>
+          <label className="flex items-center gap-1 text-xs text-muted"><input type="checkbox" aria-label="Follow along" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow along</label>
           <span className="hidden items-center gap-1 text-xs text-muted xl:flex" title="Space play/pause · J/L back/ahead 5 s · / search · N next match">
             <Keyboard size={13} aria-hidden /> Space · J/L · / · N</span>
         </div>

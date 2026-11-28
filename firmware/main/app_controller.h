@@ -22,7 +22,7 @@
 #define APP_RING_CHIME_FOR_MS 60000u /* ...for one minute */
 #define APP_ALARMS_MAX 8
 #define APP_INDOOR_HOLD_MS (5u * 60u * 1000u) /* keep showing the last good indoor reading this long */
-#define APP_FW_VERSION "1.8.2" /* keep in sync with PROJECT_VER in firmware/CMakeLists.txt */
+#define APP_FW_VERSION "1.9.0" /* keep in sync with PROJECT_VER in firmware/CMakeLists.txt */
 
 typedef enum {
     CHIME_START = 1, CHIME_DONE, CHIME_PAUSE, CHIME_ALARM, CHIME_OFFLINE, CHIME_CONFIRM,
@@ -66,6 +66,8 @@ typedef struct {
     void (*diag)(void *ctx, app_diag_t *d);
     /* host->device voice stream: AUDIO_START_OUT / AUDIO_DATA_OUT (u32 stream, u16 seq, mono PCM16 16 kHz) / END */
     void (*play)(void *ctx, uint8_t type, const uint8_t *payload, uint16_t len);
+    /* setup without the PC app (device only, ADR-045): 0 stop, 1 Wi-Fi hotspot for a phone, 2 WPS, 3 pair a PC */
+    void (*setup)(void *ctx, int mode);
 } app_io_t;
 
 typedef struct {
@@ -132,6 +134,7 @@ typedef struct {
     bool vad_reset;    /* audio task: restart the end-of-speech clock (the activity was just decided) */
     bool voice_cancel; /* audio task: the next AUDIO_END says "cancelled" */
     ui_state_t state_before_meeting;
+    ui_state_t state_before_setup;
     uint32_t indoor_ok_ms; /* last good SHTC3 reading */
     bool indoor_seen;
 
@@ -172,6 +175,12 @@ void app_voice_auto_timeout(app_t *a);
 void app_voice_auto_decided(app_t *a, uint32_t stream, const char *activity);
 /* Stop a meeting recording (KEY hold, or the PC link stayed down too long). */
 void app_meeting_end(app_t *a, const char *toast);
+/* Setup screen: open it (hold BOOT on the home screen), and the device's progress (setup status, seconds left,
+ * hotspot name + password, pairing code, detail: network / reason / address) */
+void app_setup_open(app_t *a);
+void app_setup_start(app_t *a, int mode); /* open it straight in one mode (1 = Wi-Fi with a phone) */
+void app_setup_update(app_t *a, int status, uint16_t left_s, const char *ssid, const char *pass, const char *code,
+                      const char *detail);
 /* Re-render into a->fb if anything changed (or a slide transition is running); returns true when the panel
  * needs a flush. */
 bool app_render_if_dirty(app_t *a);

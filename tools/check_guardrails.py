@@ -20,7 +20,7 @@ SECRET = re.compile(r"(sk-[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PR
 FRAME_TYPES = ["HEARTBEAT", "AUDIO_START", "AUDIO_DATA", "AUDIO_END", "BTN_EVENT", "OFFLINE_EVENTS", "UI_UPDATE",
                "AUDIO_START_OUT", "PLAY_CHIME", "ALARM_TRIGGER", "CALENDAR_SYNC", "ACK", "DIAG_REPORT", "DUMP_FB",
                "AUTH_CHALLENGE", "WAKE_EVENT", "DEVICE_CONFIG", "AUTH_RESPONSE", "OTA_BEGIN", "OTA_DATA", "OTA_END",
-               "WAKE_TEST"]
+               "WAKE_TEST", "PAIR_REQUEST", "PAIR_CHALLENGE", "PAIR_CONFIRM", "PAIR_RESULT"]
 EXPRESSIONS = ["ready", "listening", "thinking", "working", "paused", "done", "alarm", "sleep"]
 VIEWS = ["today", "calendar", "voice", "focus", "alarms", "device", "settings"]
 
@@ -87,8 +87,8 @@ def gate_traceability(fails: list[str]) -> None:
         if not (ROOT / f"artifacts/pip/png/{e}.png").exists():
             fails.append(f"expression {e}: no rendered sprite")
     golden = sorted(p.stem for p in (ROOT / "tests/golden/rlcd").glob("*.png"))
-    if len(golden) != 14:
-        fails.append(f"golden RLCD baselines: {len(golden)}/14")
+    if len(golden) != 15:
+        fails.append(f"golden RLCD baselines: {len(golden)}/15")
     res = ROOT / "artifacts/desktop/results.json"
     if res.exists():
         r = json.loads(res.read_text())

@@ -41,6 +41,7 @@ static int32_t s_batt_mv = -1;
 static dev_config_t s_cfg;
 static volatile int s_src;              /* 0 USB, 1 Wi-Fi: the link the PC last spoke on */
 static volatile uint32_t s_usb_rx_ms;  /* last frame from the PC over USB: the cable always wins */
+static volatile int s_setup_req = -1;   /* setup mode the screen asked for: started by the ui task outside the lock */
 
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 static void lock(void) { xSemaphoreTake(s_lock, portMAX_DELAY); }
@@ -63,6 +64,18 @@ static void io_send(void *ctx, uint8_t type, uint8_t flags, uint16_t seq, const 
 }
 
 static void io_chime(void *ctx, uint8_t id) { xQueueSend(s_chime_q, &id, 0); }
+static void io_setup(void *ctx, int mode) { s_setup_req = mode; } /* ADR-045: hotspot, WPS, pairing code */
+
+/* setup produced a config (a network from the phone or WPS, a token made while pairing): keep it like a
+ * DEVICE_CONFIG from the PC */
+static void net_save(const dev_config_t *c, unsigned changed)
+{
+    s_cfg = *c;
+    if (dev_config_save(&s_cfg) != ESP_OK) {
+        ESP_LOGW(TAG, "setup: config not saved");
+    }
+    net_link_apply(&s_cfg, changed);
+}
 
 /* Host voice (Piper TTS) arrives as AUDIO_*_OUT frames; a 1 s PSRAM stream buffer decouples USB from I2S. */
 #define VOICE_BUF_BYTES 32768
@@ -277,7 +290,8 @@ static int ui_timing_json(char *out, size_t cap)
 
 static void ui_task(void *arg)
 {
-    uint32_t last_batt = 0, last_rtc_sync = 0, last_env = 0, env_every = 30000u;
+    uint32_t last_batt = 0, last_rtc_sync = 0, last_env = 0, env_every = 30000u, last_setup = 0;
+    bool auto_setup = false;
     s_ft.win_start_ms = now_ms();
     for (;;) {
         uint32_t t = now_ms();
@@ -318,6 +332,20 @@ static void ui_task(void *arg)
         }
         last_prog = prog;
         dev_ota_confirm_if_healthy(t);
+        if (s_app.m.state == UI_STATE_SETUP && s_app.m.setup_mode != SETUP_MENU && t - last_setup >= 250u) {
+            last_setup = t;
+            net_setup_t ns;
+            net_link_setup_get(&ns);
+            if (ns.mode == s_app.m.setup_mode) {
+                app_setup_update(&s_app, ns.status, ns.left_s, ns.ssid, ns.pass, ns.code, ns.detail);
+            }
+        }
+        /* a board that was never set up and never met the PC app: offer Wi-Fi from a phone after a minute */
+        if (!auto_setup && t > 60000u && s_cfg.n_nets == 0 && !s_app.ever_linked && s_app.m.state == UI_STATE_IDLE_READY &&
+            !s_app.m.has_active_step) {
+            auto_setup = true;
+            app_setup_start(&s_app, SETUP_WIFI);
+        }
         int64_t r0 = esp_timer_get_time();
         bool flush = app_render_if_dirty(&s_app);
         int64_t r1 = esp_timer_get_time();
@@ -331,6 +359,11 @@ static void ui_task(void *arg)
         taskEXIT_CRITICAL(&s_ft_mux);
         if (flush && s_display_ok) {
             rlcd_display_flush(&s_app.fb); /* only the ui task renders, so fb is stable here */
+        }
+        int req = s_setup_req;
+        if (req >= 0) { /* radio work (hotspot, WPS) happens here, not under the app lock */
+            s_setup_req = -1;
+            net_link_setup(req);
         }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
@@ -523,7 +556,7 @@ void app_main(void)
     }
     s_display_ok = rlcd_display_init() == ESP_OK;
 
-    app_io_t io = {NULL, io_send, io_chime, io_capture, io_diag, io_play};
+    app_io_t io = {NULL, io_send, io_chime, io_capture, io_diag, io_play, io_setup};
     app_init(&s_app, &io, now_ms(), esp_random(), false);
     uint32_t epoch = pcf_rtc_read_epoch();
     if (epoch) {
@@ -536,6 +569,7 @@ void app_main(void)
         rlcd_display_flush(&s_app.fb);
     }
     usb_transport_init(on_usb_frame, NULL);
+    net_link_set_save(net_save);
     net_link_init(&s_cfg, on_net_frame, NULL, usb_active);
     if (dev_wake_init(on_wake, NULL)) {
         dev_wake_configure(s_cfg.wake_on, s_cfg.wake_word);

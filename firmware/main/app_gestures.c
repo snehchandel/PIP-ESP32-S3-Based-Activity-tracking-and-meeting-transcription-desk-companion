@@ -343,6 +343,91 @@ static void react(app_t *a, const gesture_event_t *e)
     }
 }
 
+/* Setup screen (device-local, nothing is reported to the PC): a menu like the voice picker, then the chosen way
+ * runs on the device (io.setup) and reports back through app_setup_update(). */
+void app_setup_open(app_t *a)
+{
+    if (a->m.state == UI_STATE_SETUP) {
+        return;
+    }
+    a->state_before_setup = a->m.state;
+    a->m.state = UI_STATE_SETUP;
+    a->m.setup_mode = SETUP_MENU;
+    a->m.setup_choice = 0;
+    a->m.setup_status = SETUP_ST_STARTING;
+    a->dirty = true;
+}
+
+static void setup_run(app_t *a, int mode)
+{
+    a->m.setup_mode = (uint8_t)mode;
+    a->m.setup_status = SETUP_ST_STARTING;
+    a->m.setup_detail[0] = 0;
+    if (a->io.setup) {
+        a->io.setup(a->io.ctx, mode);
+    }
+}
+
+static void setup_gesture(app_t *a, const gesture_event_t *e)
+{
+    ui_model_t *m = &a->m;
+    bool boot = e->btn == BTN_BOOT && e->gesture == GEST_SHORT;
+    if (m->setup_mode == SETUP_MENU) {
+        if (e->btn == BTN_KEY && e->gesture == GEST_SHORT) {
+            m->setup_choice = (uint8_t)((m->setup_choice + 1u) % UI_SETUP_CHOICES);
+        } else if (e->btn == BTN_KEY && e->gesture == GEST_HOLD_START) {
+            setup_run(a, m->setup_choice + 1);
+        } else if (boot) {
+            m->state = a->state_before_setup == UI_STATE_SETUP ? UI_STATE_IDLE_READY : a->state_before_setup;
+        }
+        return;
+    }
+    bool done = m->setup_status == SETUP_ST_JOINED || m->setup_status == SETUP_ST_PAIRED;
+    if (boot) {
+        if (a->io.setup) {
+            a->io.setup(a->io.ctx, 0);
+        }
+        if (done) {
+            m->state = UI_STATE_IDLE_READY;
+        } else {
+            m->setup_mode = SETUP_MENU;
+        }
+    } else if (e->btn == BTN_KEY && e->gesture == GEST_SHORT && m->setup_status == SETUP_ST_FAILED) {
+        setup_run(a, m->setup_mode); /* try again */
+    }
+}
+
+void app_setup_start(app_t *a, int mode)
+{
+    app_setup_open(a);
+    setup_run(a, mode);
+}
+
+void app_setup_update(app_t *a, int status, uint16_t left_s, const char *ssid, const char *pass, const char *code,
+                      const char *detail)
+{
+    ui_model_t *m = &a->m;
+    if (m->state != UI_STATE_SETUP || m->setup_mode == SETUP_MENU) {
+        return;
+    }
+    bool changed = m->setup_status != (uint8_t)status || m->setup_left_s != left_s || strcmp(m->setup_ssid, ssid) != 0 ||
+                   strcmp(m->setup_pass, pass) != 0 || strcmp(m->setup_code, code) != 0 ||
+                   strcmp(m->setup_detail, detail) != 0;
+    if (!changed) {
+        return;
+    }
+    if (status == SETUP_ST_JOINED && m->setup_status != SETUP_ST_JOINED && a->io.chime) {
+        a->io.chime(a->io.ctx, CHIME_DONE);
+    }
+    m->setup_status = (uint8_t)status;
+    m->setup_left_s = left_s;
+    snprintf(m->setup_ssid, sizeof m->setup_ssid, "%s", ssid);
+    snprintf(m->setup_pass, sizeof m->setup_pass, "%s", pass);
+    snprintf(m->setup_code, sizeof m->setup_code, "%s", code);
+    snprintf(m->setup_detail, sizeof m->setup_detail, "%s", detail);
+    a->dirty = true;
+}
+
 void app_on_gesture(app_t *a, const gesture_event_t *e)
 {
     ui_state_t st = a->m.state;
@@ -360,6 +445,10 @@ void app_on_gesture(app_t *a, const gesture_event_t *e)
             a->m.error_title[0] = a->m.error_text[0] = 0;
             a->error_local = false;
         }
+        return;
+    }
+    if (st == UI_STATE_SETUP) {
+        setup_gesture(a, e);
         return;
     }
     if (st == UI_STATE_MEETING) { /* recording a meeting: only a KEY hold ends it, so a bumped button can't */
@@ -428,6 +517,10 @@ void app_on_gesture(app_t *a, const gesture_event_t *e)
         return;
     }
     if (e->gesture == GEST_RESCUE) {
+        if (!a->m.has_active_step && st == UI_STATE_IDLE_READY && a->m.page == PAGE_FOCUS) {
+            app_setup_open(a); /* hold BOOT on the home screen: set up Wi-Fi / pair a PC without the app */
+            return;
+        }
         rescue_split(a);
         return;
     }

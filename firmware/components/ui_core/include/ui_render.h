@@ -71,5 +71,9 @@ void ui_screen_sleep(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta);
 void ui_screen_voice_pick(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta);
 void ui_screen_error(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta);
 void ui_screen_meeting(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta);
+void ui_screen_setup(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta);
+/* A QR code of `text` with its top-left at (x, y), modules of `scale` px, 2-module quiet zone; returns its size
+ * in px (0 if the text is too long). */
+int ui_draw_qr(rlcd_fb_t *fb, int x, int y, int max_px, const char *text);
 
 #endif
