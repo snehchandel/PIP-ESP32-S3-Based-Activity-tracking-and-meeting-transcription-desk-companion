@@ -126,7 +126,7 @@ def get_vocabulary(req: Request) -> dict[str, list[str]]:
 
 @router.put("/settings/vocabulary")
 def put_vocabulary(body: VocabularyIn, req: Request) -> dict[str, list[str]]:
-    """Names and acronyms you use (CASL, CST, Priya...): Whisper hears them better, Kimi fixes near-misses."""
+    """Names and acronyms you use (OKR, Kubernetes, Priya...): Whisper hears them better, Kimi fixes near-misses."""
     return {"words": svc(req).set_vocabulary(body.words)}
 
 

@@ -94,9 +94,9 @@ export function VocabularyCard() {
   return (
     <Card aria-label="Words PIP should know">
       <CardTitle>Words PIP should know</CardTitle>
-      <p className="mb-2 text-sm text-muted">Names, acronyms and jargon you say — e.g. <i>CASL, CST, Priya, Salesforce
-        Marketing Cloud</i>. Speech-to-text hears them better and Kimi corrects near-misses.</p>
-      <Textarea aria-label="Your words, separated by commas" value={text} placeholder="CASL, CST, Priya"
+      <p className="mb-2 text-sm text-muted">Names, acronyms and jargon you say — e.g. <i>OKR, Kubernetes, Priya, Northwind
+        Traders</i>. Speech-to-text hears them better and Kimi corrects near-misses.</p>
+      <Textarea aria-label="Your words, separated by commas" value={text} placeholder="OKR, Kubernetes, Priya"
         onChange={(e) => setText(e.target.value)} className="min-h-20" />
       <div className="mt-2 flex justify-end">
         <Button size="sm" variant={text !== saved ? "primary" : "outline"} disabled={text === saved}

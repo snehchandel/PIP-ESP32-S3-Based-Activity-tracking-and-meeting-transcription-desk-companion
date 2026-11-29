@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User manual
+    url: https://github.com/snehchandel/Pipsphere/blob/main/docs/USER_MANUAL.md
+    about: How recording, notes, connections and the PIP board work.
+  - name: API and MCP guide
+    url: https://github.com/snehchandel/Pipsphere/blob/main/docs/API.md
+    about: Connect your own app or an AI assistant.

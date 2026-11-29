@@ -1,273 +1,192 @@
-# PIP — an ESP32-S3 focus, activity and meeting companion
+<div align="center">
 
-*A little bot. A lot of support.* PIP is an ADHD-friendly desk companion built on a Waveshare
-**ESP32-S3-RLCD-4.2** board (400×300 reflective 1-bit screen, two buttons, microphone, speaker, battery), paired
-with a Windows **companion app**. You tell PIP what's on your mind, by voice or text. It turns that into **one task
-of small steps**, keeps time for you on the desk and acts out what you are doing. It also keeps today's calendar,
-alarms and reminders, and records and transcribes meetings on your own PC.
+# Pipsphere
+
+**Private meeting notes and an ADHD-friendly focus planner, running on your own PC.**
+
+Record with what you already have: your PC's microphone (and the other side of a Teams, Zoom or Meet call), a phone
+on your Wi-Fi, or the optional PIP desk robot. Pipsphere transcribes it, tells the speakers apart and writes the
+notes **on your machine**. No meeting bot joins your calls, and nothing is uploaded.
+
+[![Latest release](https://img.shields.io/github/v/release/snehchandel/Pipsphere?label=download&color=e8781f)](https://github.com/snehchandel/Pipsphere/releases/latest)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
+![Runs locally](https://img.shields.io/badge/AI-runs%20on%20your%20PC-2e7d32)
+[![MCP](https://img.shields.io/badge/MCP-ready-6b4fbb)](docs/API.md#6-mcp-ai-assistants)
+
+<img src="docs/images/app/demo.gif" width="900"
+     alt="Pipsphere in 15 seconds: start a recording, watch it transcribe, read the meeting note with action items, switch the note format, connect a phone or AI assistant">
+
+<sub>All names and meetings in these images are made up.</sub>
+
+[Download for Windows](https://github.com/snehchandel/Pipsphere/releases/latest) ·
+[User manual](docs/USER_MANUAL.md) · [API & MCP](docs/API.md) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+---
+
+## Why Pipsphere
+
+- **Bring your own device.** Any microphone on your PC, the PC's own sound for online calls, an iPhone or Android
+  phone (no app to install), an audio file, or the PIP board. Whatever records it, your PC does the work.
+- **Private by default.** Speech-to-text, speaker detection and summaries run on your PC. Audio never leaves it.
+- **Notes you can act on.** An outcome, key points with timestamps, decisions, and an action-item table with owners
+  and due dates. Turn an action item into a task or reminder with one click.
+- **Open to your own tools.** Every phone, script or AI assistant gets its own key and permissions. Claude and other
+  assistants connect over **MCP**, and your own apps use a documented local REST API.
+- **Built for brains that wander.** Pipsphere started as PIP, a desk companion for ADHD: a brain dump becomes
+  *one* task of small steps, with a timer, alarms and gentle reminders.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![The meeting review: transcript with speakers on the left, the note with action items on the right](docs/images/app/meetings.png) | ![New recording: this PC's microphone plus what the PC plays, or a phone](docs/images/app/new-recording.png) |
+| **Review a meeting.** Transcript and note side by side, a sticky player that follows along, click any line to jump there. | **Record with what you have.** A microphone plus the call audio, kept on separate tracks so speakers stay apart. |
+| ![Note formats: PIP standard, daily stand-up, 1:1, project sync, retrospective, client call, brainstorm, lecture](docs/images/app/templates.png) | ![Connections: a phone, an AI assistant, your own app, a webhook](docs/images/app/connections.png) |
+| **Note formats.** Eight built in, or write your own. Switch a meeting to another format at any time. | **Connect anything.** Step-by-step wizards for a phone, an AI assistant, your own app or a webhook. |
+| ![The meeting graph: meetings, people and topics linked together](docs/images/app/graph.png) | ![Today: one focus task with small steps and a timer](docs/images/app/today.png) |
+| **See how meetings connect.** People and topics link meetings, the same links your Obsidian notes get. | **One thing at a time.** Today's focus task, broken into small steps. |
 
 <p align="center">
-  <img src="docs/images/pip-on-device.png" width="640"
-       alt="PIP's real 400x300 reflective screen: the clock and weather on top, PIP in its little space station on the left, the Let's Focus board on the right">
-  <br><sub>A real capture of PIP's screen (firmware 1.7), scaled 2×. Today's agenda rows on the board have been
-  blanked out for privacy.</sub>
+  <img src="docs/images/app/phone.png" width="260" alt="The phone page: record a meeting or send a recording to the PC">
+  <br><sub>The phone page: open it from a QR code, record or share a Voice Memos / Recorder file to your PC.</sub>
 </p>
 
-## What it does
+## How it works
 
-- **Brain dump → one lane.** Hold KEY (or say the wake word) and talk, or type in the app. The Kimi planner picks
-  *one* task, breaks it into 3–6 concrete steps (the first is a 2-minute starter), parks every tangent for later
-  and sets any alarms or reminders you mentioned. Vague times ("Friday afternoon") are always confirmed first.
-- **A timer you can feel.** The current step shows as a big countdown and a disc that shrinks like a kitchen timer.
-  PIP chimes at 5 minutes left and says "Time to wrap up" at 1 minute, even when it is offline.
-- **PIP acts out your step.** It writes in a notebook for "Draft the summary", is on the phone for "Call the
-  dentist", flips pancakes, works out, carries a shopping bag… (14 activity types). On the idle screen it plays in a
-  small space station with props, and no animation repeats within 2 hours.
-- **Rescue, not guilt.** Hold BOOT to cut a step in half when it feels too big. Double-click BOOT to park the whole
-  task with its time left. There are no overdue badges or streaks.
-- **Today at a glance.** Clock, next alarm, indoor temperature and humidity (PIP's own sensor) and animated outdoor
-  weather. The board lists today's items and what's **coming up** in the next 7 days, and double-clicking KEY opens
-  a timeline of today.
-- **Alarms and reminders.** Alarms can be one-time or weekly, with a chime or a **spoken wake-up** message (Piper
-  voices, optionally written by Kimi). Reminders and task start times ping you with a chime and speech, waiting for
-  your next break if you're busy.
-- **Meetings.** Pick *Meeting* in the voice menu and PIP records with no time limit. The audio is saved on your PC
-  as it arrives and transcribed **locally** (faster-whisper) with speaker detection and remembered voices. You can
-  also get an optional Kimi summary with decisions and action items, and export as Markdown, TXT, SRT or JSON.
-- **Hands-free.** An on-device wake word ("Hi ESP", "Jarvis", "Computer" or "Hi Joy"); the microphone audio stays
-  on PIP until it hears the word. Say *"Hi ESP… Meeting"* or *"Hi ESP, alarms, wake me at 7"* to jump straight to
-  an activity.
-- **Cable or Wi-Fi.** PIP works over USB or your 2.4 GHz Wi-Fi (paired to your PC with HMAC over USB). Firmware
-  updates come from the app over either link, and roll back automatically if a new build fails to start.
-- **Works unplugged.** PIP keeps the timer, logs finished steps and rings the alarms it already knows. Everything
-  syncs when it reconnects.
-- **AI cost meter.** Every Kimi call is priced and shown per day and month, with an optional monthly cap that stops
-  planning when it is reached.
+```mermaid
+flowchart LR
+  subgraph Record["Record with what you have"]
+    MIC["🎙️ PC microphone"]
+    CALL["🔊 PC sound<br/>(Teams · Zoom · Meet)"]
+    PHONE["📱 iPhone / Android<br/>browser page"]
+    FILE["📁 Audio or video file"]
+    PIP["🤖 PIP board<br/>(optional)"]
+  end
+  subgraph PC["Your Windows PC · Pipsphere"]
+    STT["Speech-to-text<br/>Parakeet / Whisper"]
+    DIA["Speaker detection<br/>+ remembered voices"]
+    SUM["Notes & action items<br/>local LLM via Ollama"]
+    DB[("Meetings, search,<br/>tasks · SQLite")]
+  end
+  subgraph Out["Use it anywhere"]
+    APP["Pipsphere app"]
+    OBS["Obsidian vault"]
+    AI["Claude & other<br/>AI assistants (MCP)"]
+    API["Your own app<br/>(REST + webhooks)"]
+  end
+  MIC & CALL --> STT
+  PHONE -- "Wi-Fi, HTTPS" --> STT
+  FILE --> STT
+  PIP -- "USB or Wi-Fi" --> STT
+  STT --> DIA --> SUM --> DB
+  DB --> APP & OBS
+  DB -- "keyed, per-app permissions" --> AI & API
+```
 
-### The screens
+Everything inside *Your Windows PC* runs offline once the models are downloaded. The only optional cloud call is
+**Kimi** (Moonshot), used for brain-dump planning and, if you choose it, for summaries.
 
-![PIP's 14 screens: idle, listening, planning, focus, paused, break, step done, today, alarm, confirm time, resting, voice picker, error and meeting](docs/images/pip-screens.png)
+## Quickstart
 
-<sub>Rendered by the simulator from the same C code as the firmware, with sample data.</sub>
+1. **Download** `PIP-Setup-<version>.exe` from the [latest release](https://github.com/snehchandel/Pipsphere/releases/latest)
+   and run it. No administrator rights are needed.
+2. Windows may say *"Windows protected your PC"* because the installer isn't code-signed yet. Click
+   **More info → Run anyway**.
+3. A short first-run setup (about 3 minutes, every step can be skipped) picks your microphone and downloads the
+   speech model.
+4. Click **New recording**. When you stop, the transcript and the note appear by themselves.
 
-## Using PIP
+**Optional extras**
 
-### Buttons
-
-| | What it does |
-|---|---|
-| **KEY click** | Start or pause the timer. On "Step Done!", start the next step. On an alarm, snooze 5 min. |
-| **KEY double-click** | Show today's agenda, or go back. On an alarm, dismiss. |
-| **KEY hold** (or say the wake word) | Voice message: pick what it's about, then hold KEY again and talk (up to 10 min). |
-| **BOOT click** | Mark the step done. On "Step Done!", take a 5-min break. On a question, confirm. |
-| **BOOT hold 1.2 s** | Cut the step in half. Nothing is lost: the rest becomes the next step. |
-| **BOOT double-click** | Park the task for later, keeping its steps and time left. |
-| **KEY hold during a meeting** | End the meeting recording. (Clicks are ignored while recording.) |
-
-### A typical session
-
-1. **Hold KEY.** PIP asks *What's it about?*: **Calendar · Brain dump · Focus · Alarms · Meeting**. Click KEY to move
-   the highlight, then hold KEY and speak, and release to send. Hands-free: say the wake word, optionally the
-   activity's name, then your message; PIP stops listening after a short pause.
-   - *Brain dump:* everything on your mind. PIP picks one task to do now and parks the rest.
-   - *Calendar:* "Dentist Thursday at 2", "move gym to Friday morning".
-   - *Focus:* "pause", "I need a break", "this step is too big".
-   - *Alarms:* "wake me at 6:30 every weekday", "wake me at 5 for the gym with a lady's voice".
-2. **Planning takes about 20–40 s.** Steps name the real places and things you mentioned. Say when you'll start
-   ("at 2") and the task goes on the calendar, and PIP says "Time to start: …" then.
-3. **Click KEY** to start the 2-minute starter, **click BOOT** when it's done, and repeat. A break screen walks you
-   through "stretch, sip some water, look far away".
-4. **Meetings:** pick *Meeting* and hold KEY. PIP shows REC and the running time until you hold KEY again. Open
-   **Meetings** in the app to read who said what, name speakers, fix lines, summarize or export.
-
-### The companion app (http://127.0.0.1:18421)
-
-A React app served by the host and wrapped by a Windows tray app (**PIP Companion**, with optional
-*Start with Windows*):
-
-- **Today:** focus timer and steps, today and tomorrow, parked tangents. Drag items between Today, Tomorrow and
-  Parked; *Promote* turns a parked thought into steps.
-- **Calendar:** Outlook-style month, week and day views. Drag to move, drag an edge to change the length, click an
-  hour to add something.
-- **Brain Dump:** type or review a plan before saving it.
-- **Meetings:** playback, click-to-seek transcript, speaker naming and remembered voices, Kimi summary, export,
-  and *Import audio* for recordings made elsewhere.
-- **Alarms:** chime or spoken wake-up, voice picker, *Write with Kimi*, preview on the PC, test on the device.
-- **Device:** a live copy of PIP's screen, battery and health, Wi-Fi setup and firmware updates.
-- **Settings:** Kimi API key and model, AI usage and budget, wake word, voices, weather location, and *Words PIP
-  should know* (names and acronyms that help speech recognition and planning).
-
-The full user manual is in [docs/USER_MANUAL.md](docs/USER_MANUAL.md).
-
-## Privacy and data
-
-- **Stays on your PC:** speech-to-text (faster-whisper), text-to-speech (Piper), meeting audio
-  (`data/meetings/*.wav`), transcripts, tasks and calendar (SQLite `data/pip.db`). All of this lives under `data/`,
-  which is never committed.
-- **Sent to Moonshot (Kimi):** the text of brain dumps and voice messages for planning, and meeting transcripts only
-  when you press *Summarize*. Audio is never uploaded.
-- **Weather:** your chosen city's forecast comes from open-meteo.com.
-- **Secrets:** the Kimi API key and the Wi-Fi pairing token are kept in Windows Credential Manager (`keyring`). Your
-  Wi-Fi password is sent to PIP once over USB and not stored on the PC.
-
-## Device configuration
-
-### Hardware: Waveshare ESP32-S3-RLCD-4.2
-
-| Part | Details |
-|---|---|
-| Module | ESP32-S3-WROOM-1-**N16R8**: dual-core Xtensa LX7 (up to 240 MHz; PIP runs at the ESP-IDF default of 160 MHz), **16 MB** QIO flash, **8 MB** octal PSRAM (80 MHz), Wi-Fi 2.4 GHz |
-| Display | 4.2″ **400×300** reflective 1-bit LCD over SPI (SCLK 11, MOSI 12, CS 40, DC 5, RST 41, TE 6), no backlight, ≤20 FPS |
-| Audio | **ES7210** mic ADC (I²C 0x40) + **ES8311** speaker codec (0x18) on I²S (BCLK 9, MCLK 16, LRCLK 45, DIN 10, DOUT 8), amp enable 46. 16 kHz mono PCM16 |
-| Clock and sensor | **PCF85063** RTC (0x51) and **SHTC3** temperature/humidity (0x70) on I²C (SDA 13, SCL 14, 100 kHz) |
-| Buttons | **KEY** (GPIO 18) and **BOOT** (GPIO 0) |
-| Power | Li-ion battery, voltage on ADC GPIO 4 (÷3 divider, 3.30–4.18 V range), charged over USB-C |
-| PC link | USB-C, native USB Serial/JTAG (VID **0x303A** / PID **0x1001**) |
-
-### Firmware
-
-| Setting | Value |
-|---|---|
-| Framework | **ESP-IDF 5.5.5**, FreeRTOS at 1000 Hz, stack-overflow canaries on |
-| Version | `PROJECT_VER` in `firmware/CMakeLists.txt` = `APP_FW_VERSION` in `firmware/main/app_controller.h` (1.7.x) |
-| Tasks | Core 0: USB receive, network server, audio, wake word. Core 1: UI (buttons, timer, sensors, animation, display) |
-| Memory | Wi-Fi/LWIP buffers in PSRAM, allocations above 4 KB go to PSRAM (internal RAM is kept for drivers) |
-| Wake word | ESP-SR **WakeNet9**: Hi ESP (default), Jarvis, Computer, Hi Joy, stored in the `model` partition |
-| Wi-Fi link | Station mode, mDNS `pip-xxxx.local` (`_pip._tcp`), one TCP client on port **18422**, HMAC-SHA256 challenge on every connection |
-| Updates | OTA with **rollback**: a new image is confirmed after 20 s of healthy running, otherwise the previous slot boots |
-| Diagnostics | Core dumps to flash. Uptime, reset reason, heap, battery and link stats are reported to the app |
-
-**Partition table** (`firmware/partitions.csv`, 16 MB):
-
-| Name | Type | Size | Purpose |
-|---|---|---|---|
-| nvs | data/nvs | 16 KB | settings, Wi-Fi credentials, pairing token |
-| otadata | data/ota | 8 KB | which app slot boots |
-| phy_init | data/phy | 4 KB | RF calibration |
-| ota_0 / ota_1 | app | 3.75 MB each | two firmware slots for updates |
-| model | data/spiffs | 3 MB | wake-word models |
-| storage | data/spiffs | 4 MB | reserved |
-| coredump | data/coredump | 64 KB | crash dumps |
-
-The C core (UI, mascot, gestures, timer, protocol) has no ESP-IDF dependencies. It also builds for the PC as a
-**simulator** (`sim_rlcd`) and runs the C test suite with `-Wall -Wextra -Werror -Wconversion`.
-
-## PC requirements
-
-| | Minimum | Recommended |
+| For | Install | Then |
 |---|---|---|
-| OS | Windows 10 or 11, 64-bit | Windows 11 |
-| CPU | 64-bit x86, 4 cores | 6–8 cores (meeting transcription is CPU-bound) |
-| RAM | 8 GB | 16 GB (the voice and meeting models can be loaded at the same time) |
-| Disk | ~3 GB (Python env, Whisper `small.en` ≈ 0.5 GB, Piper voices ≈ 60 MB each, app build) | plus ~115 MB per hour of recorded meetings |
-| GPU | not needed: speech runs on the CPU (int8) | an NVIDIA GPU with CUDA is used automatically if it works |
-| Network | internet for Kimi planning and weather | 2.4 GHz Wi-Fi if PIP should run without the cable |
-| Ports | one USB-C data cable | |
-| Account | a Moonshot (Kimi) API key; planning stops without it | |
+| Notes written on your PC | [Ollama](https://ollama.com/download) | The setup downloads the summary model (`gemma4:e4b`, ~3 GB) |
+| Fast transcription | An NVIDIA graphics card | *Settings → Voice & speech → GPU speech* (one-time download) |
+| Brain-dump planning | A [Kimi (Moonshot)](https://platform.moonshot.ai) API key | *Settings → AI planning* |
+| A phone as a recorder | Nothing | *Settings → Connections → A phone*, scan the QR code |
+| Claude Desktop / Claude Code | Nothing | *Settings → Connections → An AI assistant* |
 
-**Software:** Python **3.11+** (tested with 3.13), Node.js **22 LTS** to build the app (tested with 22.15),
-ESP-IDF **5.5.5** only if you build firmware yourself. The tray app, installer script and Credential Manager
-storage are Windows-specific.
+**Requirements:** Windows 10 or 11 (64-bit), 8 GB RAM (16 GB recommended), about 3 GB of disk plus ~115 MB per
+hour of recordings. A Mac version is planned.
 
-**Tested on:** Windows 11 Home, AMD Ryzen 7 5800H (8 cores), 16 GB RAM, running Whisper on the CPU.
+## Features
 
-## Getting started (Windows, PowerShell)
+**Recording**
+- This PC's microphone (built-in, USB, headset, Bluetooth) plus what the PC plays, on separate tracks.
+- A phone on the same Wi-Fi, from the browser: record live, or share a recording from Voice Memos or Recorder.
+- Drag any audio or video file onto the page, or record on the PIP board (no time limit).
+- Pause, resume and stop from the app or the tray icon. Choose the folder recordings are kept in.
 
-**The easy way: the installer.** `PIP-Setup-<version>.exe` installs **PIP Companion** as its own program
-(`PIP.exe`, no Python or Node needed). It runs its services itself, opens in its own window and sits in the tray. Your
-data goes to `%LOCALAPPDATA%\PIP`. With an NVIDIA graphics card, tick **GPU speech** in the installer or use
-**Settings → GPU speech** later (a one-time ~1.3 GB download). Build the installer from source with
-`powershell -ExecutionPolicy Bypass -File tools\build_exe.ps1` (output in `build\app\`). To bring over data from a
-source checkout once: `& "$env:LOCALAPPDATA\Programs\PIP Companion\PIP.exe" --import-data "<repo>\data"` (before
-the first start).
+**Transcripts**
+- NVIDIA Parakeet-TDT (default) or Whisper, on the GPU when there is one, the CPU otherwise.
+- Speaker detection with neural voiceprints; name a voice once and Pipsphere recognises it next time.
+- *Words PIP should know*: names and jargon you use, so they're heard right.
+- **Transcribe again** with another model; the names you gave carry over.
 
-**From source:**
+**Notes**
+- Made on your PC by a local model (Ollama), or by Kimi if you choose. Long meetings are summarised part by part
+  ([why not map-reduce](docs/decisions.md)).
+- Eight formats (PIP standard, stand-up, 1:1, project sync, retrospective, client call, brainstorm, lecture) or your own.
+- Action items with owner and due date, turned into tasks, reminders or calendar items in one click.
+- Search every meeting, or **ask a question** across all of them, answered on your PC.
+- Copy or export as Markdown, text, subtitles (SRT) or JSON, and write every meeting into an **Obsidian** vault.
+- Hand a transcript to another AI (ChatGPT, Claude…) and paste its answer back as the note.
 
-1. Set up Python and build the app:
-   ```powershell
-   python -m venv .venv; .\.venv\Scripts\pip install -r host/requirements.txt
-   ```
-   With an NVIDIA GPU, also install the CUDA libraries so speech-to-text runs on the GPU (about 1 GB):
-   ```powershell
-   .\.venv\Scripts\pip install -r host/requirements-gpu.txt
-   ```
-   ```powershell
-   cd host/desktop_ui; npm install; npm run build; cd ../..
-   ```
-2. Create the desktop and Start-menu shortcuts (**PIP Companion (dev)**, running from this folder):
-   ```powershell
-   .\tools\install_windows.ps1
-   ```
-3. Plug PIP in, open **PIP Companion** and add your Kimi key under **Settings → Kimi API key**. To use Wi-Fi, go to
-   **Device → Connection** while the cable is plugged in.
+**Focus and planning**
+- Brain dump by voice or text → one task of 3–6 small steps, the first a 2-minute starter. Tangents are parked.
+- Today, an Outlook-style calendar, alarms (including spoken wake-ups) and reminders that wait for your break.
 
-**No board? Use the simulator:**
+**Connections** ([API guide](docs/API.md))
+- Per-app keys with permissions, revocable at any time.
+- MCP server for AI assistants (`/mcp` over HTTP, or `PIP.exe --mcp` over stdio).
+- REST + WebSocket API, signed webhooks when a meeting is ready, and an HTTPS home-network listener for phones.
+- Away from home: put [Tailscale](https://tailscale.com) on the PC and the phone.
+
+## The PIP board (optional)
+
+<img src="docs/images/pip-on-device.png" width="420" align="right"
+     alt="PIP's 400x300 reflective screen: the clock and weather, PIP in its little space station, the Let's Focus board">
+
+Pipsphere began as **PIP**, an ESP32-S3 desk companion with a 400×300 reflective screen, two buttons, a microphone
+and a speaker. PIP shows one step at a time with a timer, acts out what you're doing, rings alarms, listens for a
+wake word and records meetings. Set up its Wi-Fi from your phone (no app needed) and pair it with a code on its screen.
+
+**You don't need it.** Without a board, Pipsphere hides everything about it. With one, see
+[docs/DEVICE.md](docs/DEVICE.md) for the hardware, firmware and how to build it.
+
+<br clear="right">
+
+## Privacy
+
+- **Stays on your PC:** audio, transcripts, notes, tasks and voiceprints (in `%LOCALAPPDATA%\PIP`).
+- **Leaves your PC only if you ask:** the text of a brain dump (to Kimi, for planning), a transcript (to Kimi, only if
+  you pick Kimi for a summary), your city (to open-meteo.com, for weather).
+- **No analytics, no account, no telemetry.** API keys are kept in Windows Credential Manager.
+- Phones and apps need their own key. Nothing on your network can reach Pipsphere until you turn that on.
+
+## Build from source
+
 ```powershell
-.\.venv\Scripts\cmake -S firmware -B build/host -G Ninja -DPIP_HOST_BUILD=ON -DCMAKE_TOOLCHAIN_FILE=tools/host-toolchain.cmake; .\.venv\Scripts\cmake --build build/host
-```
-```powershell
-.\.venv\Scripts\python tools/launch_desktop.py --sim
-```
-
-**Building and flashing firmware:** build with ESP-IDF, then update from the app (**Device → Firmware → Update
-PIP**, about 25 s over USB or Wi-Fi). Flash over USB only for first installs, partition changes or recovery:
-```powershell
-powershell -File tools/idf.ps1 build
-```
-```powershell
-$env:PIP_ALLOW_AUTO_FLASH="1"; .\.venv\Scripts\python tools/flash_board.py; Remove-Item Env:PIP_ALLOW_AUTO_FLASH
+git clone https://github.com/snehchandel/Pipsphere.git; cd Pipsphere
+python -m venv .venv; .\.venv\Scripts\pip install -r host/requirements.txt
+cd host/desktop_ui; npm install; npm run build; cd ../..
+.\.venv\Scripts\pythonw.exe tools\pip_tray.pyw
 ```
 
-### Configuration (`.env`, see `.env.example`)
+The app opens at http://127.0.0.1:18421. Python 3.11+ and Node.js 22 are needed. Tests, the simulator, the
+installer build and firmware are covered in [CONTRIBUTING.md](CONTRIBUTING.md); the architecture and project rules
+are in [AGENTS.md](AGENTS.md); design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Most preferences are set in the app (saved in `data/settings.json`). Environment variables:
+## Contributing
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `MOONSHOT_API_KEY` | *(empty)* | Kimi key. Normally set in the app and stored in Credential Manager; a value here takes priority |
-| `PIP_HOST_PORT` | `18421` | Host service port (loopback only) |
-| `PIP_DB_PATH` | `data/pip.db` | SQLite database; meeting audio goes to `meetings/` next to it |
-| `PIP_TIMEZONE` | `America/Toronto` | IANA time zone for all scheduling; set your own |
-| `PIP_TRANSPORT` | `auto` | `auto` (USB when plugged in, else Wi-Fi), `usb`, `wifi`, `sim`, `none` |
-| `PIP_SERIAL_PORT` | | Force a COM port (otherwise found by VID 0x303A / PID 0x1001) |
-| `PIP_STT_MODEL` / `PIP_MEETING_MODEL` | `small.en` | faster-whisper models for voice messages and for meetings |
-| `PIP_ALLOW_AUTO_FLASH` | `0` | Must be `1` for `tools/flash_board.py` to flash |
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the issues
+labelled [good first issue](https://github.com/snehchandel/Pipsphere/labels/good%20first%20issue).
 
-## How it fits together
+## Acknowledgements
 
-```
- PIP board (C, ESP-IDF 5.5.5)                PC host service (Python, FastAPI)            Companion app (React 19)
- ui_core · mascot · gestures ·      ◄─USB─►  device link · state manager (canonical) ·  ◄──►  REST + WebSocket
- timer · protocol (portable C99)      or     Kimi planner · cost meter · Whisper STT ·         http://127.0.0.1:18421
- + display, audio, RTC, battery,   ─Wi-Fi─►  Piper TTS · alarms · meetings · weather ·
-   USB, Wi-Fi, OTA, wake word      (TCP+HMAC) SQLite
- firmware/sim/sim_rlcd  ◄── same protocol over TCP ──►  (simulator for tests and demos)
-```
-
-- **Wire protocol v1:** framed binary with CRC16, the same in `firmware/components/usb_protocol` and
-  `host/service/protocol/frames.py`.
-- **The host owns the canonical state.** The device acts locally first (timer, known alarms, offline log) and
-  reconciles when the link returns.
-- **Kimi is the only planner.** If it can't be reached, PIP shows "AI has left the device" and your words are parked,
-  never silently replaced.
-
-| Folder | Contents |
-|---|---|
-| `firmware/` | ESP-IDF app (`main/`), components (UI, mascot, protocol, drivers), simulator (`sim/`) |
-| `host/service/` | FastAPI host: state, planner, speech, alarms, meetings, device link, storage |
-| `host/desktop_ui/` | React + Vite + Tailwind companion app |
-| `tests/` | pytest, C tests (CTest), host↔simulator integration, pixel golden images |
-| `tools/` | flashing, screen capture, verification, tray app, installer |
-| `docs/` | [user manual](docs/USER_MANUAL.md), [design decisions](docs/decisions.md) |
-
-## Verification
-
-| Command | What it checks |
-|---|---|
-| `.venv\Scripts\python -m pytest tests -q` | host service, planner, alarms and time zones, meetings, simulator integration |
-| `ctest --test-dir build/host` | C core: protocol, gestures, timer, JSON, UI and animation (2 h no-repeat and no-jump runs) |
-| `build\host\sim_rlcd.exe --render-all artifacts/rlcd` then `python tools/verify_rlcd.py --strict` | 1-bit purity, layout, margins, golden-image diffs |
-| `python tools/verify_desktop_ui.py` | Playwright end-to-end tests of the app against the simulator |
-| `python tools/check_guardrails.py --skip-builds` | no mocks in production code, no secrets, every protocol frame tested |
-
-For contributors and AI coding agents: start with [AGENTS.md](AGENTS.md).
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper), [NVIDIA Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+via [onnx-asr](https://github.com/istupakov/onnx-asr), [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker),
+[Piper](https://github.com/rhasspy/piper), [Ollama](https://ollama.com), [FastAPI](https://fastapi.tiangolo.com),
+[React](https://react.dev), [ESP-IDF](https://github.com/espressif/esp-idf) and ESP-SR.

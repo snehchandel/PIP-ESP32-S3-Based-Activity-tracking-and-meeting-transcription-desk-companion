@@ -1,0 +1,49 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't paste real transcripts, names or recordings here: this page is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Recording (PC microphone / call audio)
+        - Recording (phone)
+        - Transcription or speaker detection
+        - Notes / summaries
+        - Search, ask, graph
+        - Connections (API, MCP, webhooks)
+        - Focus, calendar, alarms
+        - PIP board
+        - Installer or app window
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From the installer's file name (PIP-Setup-1.1.0.exe → 1.1.0).
+      placeholder: "1.1.0"
+  - type: input
+    id: system
+    attributes:
+      label: Windows version and graphics card
+      placeholder: "Windows 11, NVIDIA RTX 3060 / no NVIDIA card"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines (optional)
+      description: From Settings → General → Export a report. Remove anything private first.
+      render: text

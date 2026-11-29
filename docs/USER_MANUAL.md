@@ -100,8 +100,8 @@ host**.
    next break (step done, pause): **"Next: … (09:29)"** — then switch, or drag it to Tomorrow or Parked. A task you
    have already begun gets no start nudge. If you add a task while another is in progress, PIP says
    **"Added to today: …"** and keeps you on the current one.
-   Add the names and acronyms you use under **Settings → Words PIP should know** (e.g. CASL, CST, Priya): speech
-   recognition hears them better and Kimi fixes near-misses ("castle consent" → "CASL consent").
+   Add the names and acronyms you use under **Settings → Words PIP should know** (e.g. OKR, Kubernetes, Priya): speech
+   recognition hears them better and Kimi fixes near-misses ("cuban eighties" → "Kubernetes").
 3. **Time you can feel.** While a step runs, a disc in the top-left corner shrinks like a kitchen timer, with the
    minutes left under it. At **5 minutes left** (steps of 8+ min) PIP chimes softly and turns to you; at **1 minute**
    it says **"Time to wrap up"**. Works offline too.
