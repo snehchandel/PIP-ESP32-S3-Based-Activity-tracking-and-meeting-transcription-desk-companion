@@ -7,6 +7,41 @@ Before a bigger change, read [AGENTS.md](AGENTS.md): it maps the code and lists 
 (no secrets in logs, Kimi stays the only *planner*, every protocol frame has a test, and so on). Design decisions
 live in [docs/decisions.md](docs/decisions.md) as numbered ADRs; add one when you change how something works.
 
+## Our big goal: a Parakeet fine-tuned for PIP's microphone
+
+Pipsphere transcribes meetings with **NVIDIA Parakeet-TDT-0.6B v3**. It beat Whisper and Qwen3-ASR in our tests
+(34.8 % word error rate on AMI's far-field meetings, against Whisper's 46.3 %; see ADR-039 in
+[docs/decisions.md](docs/decisions.md)). But a far-field room is still where it struggles most, and that is exactly
+where the **PIP board** listens from: an ESP32-S3 with an ES7210 microphone, 16 kHz mono, sitting on a desk an arm's
+length or more from the people talking.
+
+We want **our own fine-tuned Parakeet**, trained on recordings made with the ESP32 board's microphone, so that
+transcripts from PIP are as accurate as from a headset. This is the contribution we'd value most.
+
+**Already in place**
+- Every correction a user makes keeps what the model first heard (`meeting_segments.raw_text`), so corrected
+  meetings become pairs of *audio + what the model heard + what was really said*.
+- Each meeting records which model transcribed it (`meetings.speech_model`).
+- `PIP_PARAKEET_DIR` points Pipsphere at a fine-tuned ONNX export, which is then used for every meeting instead of
+  the stock model (`host/service/speech/parakeet.py`).
+
+**What's needed** (any one of these is a welcome pull request)
+1. **A recording kit.** A script that records a set of sentences on the PIP board (read aloud, at desk distance,
+   several voices and rooms) and saves audio + text in NeMo's manifest format.
+2. **An export from corrected meetings.** Turn a user's own corrected meetings into the same manifest, cut at line
+   boundaries. Strictly opt-in, run locally; the data never leaves the user's PC unless they choose to share it.
+3. **A training recipe.** Fine-tune `nvidia/parakeet-tdt-0.6b-v3` with NVIDIA NeMo (the ONNX files can't be
+   trained), ideally on a single 8-12 GB GPU (frozen encoder layers or adapters), then export to the
+   [onnx-asr](https://github.com/istupakov/onnx-asr) layout.
+4. **An evaluation.** Word error rate on held-out PIP-board recordings *and* on AMI, before and after, so the model
+   gets better at our microphone without getting worse everywhere else.
+
+**Privacy rules for speech data:** never commit recordings or transcripts of real meetings. Only use speech from
+people who agreed to it, and say how it was collected. Parakeet-TDT-0.6B v3 is released under CC-BY-4.0; a
+fine-tuned model must credit NVIDIA.
+
+Discussion and progress: [issue #6](https://github.com/snehchandel/Pipsphere/issues/6).
+
 ## 1. Run it in dev mode (Windows, PowerShell)
 
 Needs **Python 3.11+**, **Node.js 22** and Git. No board is needed.

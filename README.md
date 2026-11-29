@@ -181,6 +181,10 @@ are in [AGENTS.md](AGENTS.md); design decisions are in [docs/decisions.md](docs/
 
 ## Contributing
 
+**Our big goal:** a Parakeet speech model fine-tuned on recordings from the PIP board's ESP32 microphone, so
+transcripts from a desk-distance mic are as accurate as from a headset. Recording kits, training recipes and
+evaluations are all welcome: see [the plan](CONTRIBUTING.md#our-big-goal-a-parakeet-fine-tuned-for-pips-microphone).
+
 Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the issues
 labelled [good first issue](https://github.com/snehchandel/Pipsphere/labels/good%20first%20issue).
 
