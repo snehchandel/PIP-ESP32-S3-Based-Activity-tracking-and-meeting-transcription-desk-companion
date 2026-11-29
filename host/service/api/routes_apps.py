@@ -166,7 +166,11 @@ def pair(body: PairIn, req: Request) -> dict[str, Any]:
     if got is None:
         raise HTTPException(401, "That code isn't valid or has expired. Make a new one in PIP > Settings > Connections.")
     app, key = got
-    return {"key": key, "app": app, "api": "/api/v1", "version": API_VERSION}
+    lan = svc(req).lan.status()
+    return {"key": key, "app": app, "api": "/api/v1", "version": API_VERSION,
+            # where to reach this PC later: the .local name survives a new IP from the router; the IPs are faster to try
+            "addresses": {"name": lan["hostname"], "port": lan["port"], "ips": lan["addresses"],
+                          "urls": [f"https://{lan['hostname']}:{lan['port']}", *lan["urls"]]}}
 
 
 @router.get("/me")

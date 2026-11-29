@@ -31,6 +31,9 @@ Content-Type: application/json
  "api": "/api/v1", "version": 1}
 ```
 
+   The reply also has `"addresses": {"name": "desktop-ab12.local", "port": 18424, "ips": [...], "urls": [...]}`.
+   **Keep all of them.** Home routers often give the PC a new IP after a restart; the `.local` name stays the same, so
+   try the address that worked last, then the `.local` name, then the others. PIP's certificate covers the name too.
 3. Store the key safely (Keychain on iOS, Keystore on Android). Send it on every call:
    `Authorization: Bearer pip_3n8...`. On WebSockets, where browsers can't set headers, use `?key=pip_3n8...`.
 

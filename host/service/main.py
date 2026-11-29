@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from mcp.server.transport_security import TransportSecuritySettings
 
@@ -59,6 +60,10 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app = FastAPI(title="PIP API", version="1.0.0", lifespan=lifespan, docs_url="/api/docs",
                   openapi_url="/api/openapi.json", redoc_url=None, description=API_DESCRIPTION)
     app.add_middleware(AccessGuard, keys=lambda: getattr(getattr(app.state, "services", None), "apps", None))
+    # outermost: answers CORS preflights before the guard (they carry no key). Keys are sent as headers, never cookies,
+    # so any origin may call with a key; keyless cross-site calls are still refused by the guard (ADR-042).
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"],
+                       allow_headers=["Authorization", "Content-Type", "X-PIP-Key"])
     app.include_router(routes_apps.router)
     app.include_router(routes_apps.public)
     app.include_router(routes_recording.router)

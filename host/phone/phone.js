@@ -3,8 +3,32 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const KEY = "pip_key", APPNAME = "pip_app";
+const KEY = "pip_key", APPNAME = "pip_app", BASES = "pip_bases", BASE = "pip_base";
 let key = localStorage.getItem(KEY) || "";
+/* Where the PC answers. Home routers can hand the PC a new IP after a restart; the page then reaches it by its .local
+   name (or another address it had), saved when this phone paired. "" = the address this page was opened from. */
+let base = localStorage.getItem(BASE) || "";
+function bases() {
+  try { return JSON.parse(localStorage.getItem(BASES) || "[]"); } catch { return []; }
+}
+async function findPc() {
+  for (const b of ["", ...bases()]) {
+    if (b === base) continue;
+    try {
+      const r = await fetch(b + "/api/v1/health", { cache: "no-store", signal: AbortSignal.timeout(2500) });
+      if (r.ok) { base = b; localStorage.setItem(BASE, b); return true; }
+    } catch { /* not there */ }
+  }
+  return false;
+}
+async function call(path, opts) {
+  try {
+    return await fetch(base + path, opts);
+  } catch (e) {  // the PC moved: look for it under its other addresses, then try once more
+    if (await findPc()) return fetch(base + path, opts);
+    throw new Error("Can't reach your PC. Is it on, with PIP running, on the same Wi-Fi?");
+  }
+}
 
 function show(id, on) { $(id).classList.toggle("hidden", !on); }
 function say(id, text, cls) { const el = $(id); el.textContent = text; el.className = "status" + (cls ? " " + cls : ""); }
@@ -16,13 +40,13 @@ function deviceName() {
   return m ? m[1].trim().slice(0, 40) : "Phone";
 }
 async function api(path, opts = {}) {
-  const r = await fetch("/api/v1" + path, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + key } });
+  const r = await call("/api/v1" + path, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + key } });
   if (r.status === 401) { forget(); throw new Error("This phone was disconnected in PIP. Connect it again."); }
   const body = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
   if (!r.ok) throw new Error(body?.detail || "PIP said " + r.status);
   return body;
 }
-function forget() { localStorage.removeItem(KEY); localStorage.removeItem(APPNAME); key = ""; render(); }
+function forget() { [KEY, APPNAME, BASES, BASE].forEach((k) => localStorage.removeItem(k)); key = ""; base = ""; render(); }
 
 // ---- pairing ------------------------------------------------------------------------------------------------
 async function pair(code) {
@@ -34,6 +58,7 @@ async function pair(code) {
     if (!r.ok) throw new Error(body.detail || "That didn't work");
     key = body.key;
     localStorage.setItem(KEY, key);
+    localStorage.setItem(BASES, JSON.stringify(body.addresses?.urls ?? []));
     localStorage.setItem(APPNAME, body.app.name);
     history.replaceState(null, "", location.pathname);
     render();
@@ -41,6 +66,14 @@ async function pair(code) {
 }
 $("pairBtn").onclick = () => pair($("code").value.trim());
 $("forget").onclick = forget;
+
+async function findPcIfNeeded() {
+  try {
+    const r = await fetch(base + "/api/v1/health", { cache: "no-store", signal: AbortSignal.timeout(2500) });
+    if (r.ok) return true;
+  } catch { /* moved */ }
+  return findPc();
+}
 
 // ---- recording ----------------------------------------------------------------------------------------------
 const WORKLET = `class Tap extends AudioWorkletProcessor {
@@ -67,7 +100,8 @@ function fmt(s) { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.fl
 
 function connect(resume) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/record?key=" + encodeURIComponent(key));
+    const host = base ? new URL(base).host : location.host;
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + host + "/ws/record?key=" + encodeURIComponent(key));
     ws.binaryType = "arraybuffer";
     ws.onopen = () => ws.send(JSON.stringify(resume
       ? { type: "resume_meeting", meeting_id: rec.mid }
@@ -95,6 +129,7 @@ function flush() {
 }
 
 async function start() {
+  if (!(await findPcIfNeeded())) { say("recStatus", "Can't reach your PC. Is it on, with PIP running, on the same Wi-Fi?", "err"); return; }
   if (!window.isSecureContext || !navigator.mediaDevices) { show("tls", true); return; }
   $("recBtn").disabled = true;
   try {
@@ -166,7 +201,7 @@ function upload(file) {
   show("upProg", true); say("upStatus", "Sending " + file.name + "…");
   const title = file.name.replace(/\.[^.]+$/, "");
   const x = new XMLHttpRequest();
-  x.open("POST", "/api/v1/meetings/import?filename=" + encodeURIComponent(file.name) + "&title=" + encodeURIComponent(title));
+  x.open("POST", base + "/api/v1/meetings/import?filename=" + encodeURIComponent(file.name) + "&title=" + encodeURIComponent(title));
   x.setRequestHeader("Authorization", "Bearer " + key);
   x.upload.onprogress = (e) => { if (e.lengthComputable) $("upProg").value = e.loaded / e.total; };
   x.onload = () => {

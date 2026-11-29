@@ -1,9 +1,22 @@
 /* PIP phone page service worker: only for Android's share sheet (manifest share_target). A shared file is parked
    in a cache and the page uploads it with the phone's key - the worker never sees the key. */
-self.addEventListener("install", () => self.skipWaiting());
+const SHELL = "pip-shell-v1";
+const FILES = ["/phone/", "/phone/phone.js", "/phone/manifest.webmanifest", "/phone/icon.svg"];
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).catch(() => undefined).then(() => self.skipWaiting()));
+});
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === "GET" && url.origin === location.origin && FILES.includes(url.pathname)) {
+    // the page itself: fresh when the PC answers, the saved copy when it moved (the page then finds it by name)
+    e.respondWith(fetch(e.request).then((r) => {
+      const copy = r.clone();
+      caches.open(SHELL).then((c) => c.put(e.request, copy));
+      return r;
+    }).catch(() => caches.match(e.request)));
+    return;
+  }
   if (e.request.method !== "POST" || url.pathname !== "/phone/share") return;
   e.respondWith((async () => {
     const form = await e.request.formData();

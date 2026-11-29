@@ -191,3 +191,24 @@ def test_setup_wizard_state_and_pairing_qr(tmp_path) -> None:  # type: ignore[no
         key = c.post("/api/v1/apps", json={"name": "x", "scopes": ["meetings:read"]}).json()["key"]
         assert c.get("/api/v1/apps/qr.svg", params={"text": "x"}, headers=_bearer(key)).status_code == 403  # PC only
         assert c.get("/api/v1/setup", headers=_bearer(key)).status_code == 403
+
+
+def test_pairing_reply_names_the_pc_and_cross_origin_calls_need_a_key(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    s = _settings(tmp_path)
+    with TestClient(create_app(s)) as c:
+        code = c.post("/api/v1/apps/pair-code", json={"name": "Pixel"}).json()["code"]
+        c.app.state.services.lan.stop()  # type: ignore[attr-defined]
+    with TestClient(create_app(s), client=REMOTE) as r:
+        got = r.post("/api/v1/pair", json={"code": code}).json()
+        addr = got["addresses"]
+        assert addr["name"].endswith(".local") and addr["urls"][0] == f"https://{addr['name']}:{addr['port']}"
+        # the phone page opened from an old IP calls the PC by its .local name: the preflight is answered...
+        pre = r.options("/api/v1/meetings", headers={"origin": "https://192.168.1.20:18424", "access-control-request-method": "GET",
+                                                     "access-control-request-headers": "authorization"})
+        assert pre.status_code == 200 and pre.headers["access-control-allow-origin"] == "*"
+        # ...the call itself works with the key, and still not without it
+        ok = r.get("/api/v1/meetings", headers={**_bearer(got["key"]), "origin": "https://192.168.1.20:18424"})
+        assert ok.status_code == 200 and ok.headers["access-control-allow-origin"] == "*"
+        assert r.get("/api/v1/meetings", headers={"origin": "https://192.168.1.20:18424"}).status_code == 401
+    with TestClient(create_app(s)) as c:  # this PC, keyless, from another web site: still refused
+        assert c.get("/api/v1/meetings", headers={"origin": "https://evil.example"}).status_code == 403
