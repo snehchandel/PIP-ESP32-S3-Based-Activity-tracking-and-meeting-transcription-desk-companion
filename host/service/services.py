@@ -99,6 +99,13 @@ class Services:
                                        parakeet_dir=Path(settings.pip_parakeet_dir) if settings.pip_parakeet_dir else None,
                                        default_template=lambda: str(self.settings.prefs().get("summary_template") or "pip"))
         self.stt.cleanup = self.transcript_cleanup()
+        rec_dir = str(self.settings.prefs().get("recordings_dir") or "")
+        if rec_dir:
+            try:
+                self.meetings.set_recordings_dir(Path(rec_dir))
+            except OSError as e:  # unplugged drive, removed folder: record into the default folder until it's back
+                log.warning("recordings folder %s unusable (%s); using %s", rec_dir, e, self.meetings.dir)
+        self.pick_folder: Callable[[str], str | None] | None = None  # the desktop window's folder dialog (desktop.py)
         self.pc_recorder = PcRecorder(self.meetings, self.hub.publish)  # this PC's microphone + sound (ADR-043)
         self.streams = StreamRecorder(self.meetings, self.hub.publish)  # phones and apps over /ws/record
         self.voice.meetings = self.meetings
@@ -242,7 +249,17 @@ class Services:
                 cfg["token"] = token.hex()
         return cfg
 
+    def device_known(self) -> bool:
+        """A PIP board was connected to this app at least once (USB, Wi-Fi, pairing) or is connected now. Until then the
+        app hides everything about the board (telemetry, device settings, "hold KEY on PIP" hints)."""
+        if self.link.linked:
+            return True
+        p = self.settings.prefs()
+        return bool(p.get("device_seen") or p.get("device_net"))
+
     def _on_link_up(self, kind: str) -> None:
+        if not self.settings.prefs().get("device_seen"):
+            self.settings.save_prefs(device_seen=True)
         self.link.send_json(FrameType.DEVICE_CONFIG, self.device_config(include_token=kind == "USB_HARDWARE"))
 
     def _on_diag(self, diag: dict[str, Any]) -> None:

@@ -24,7 +24,7 @@ def health(req: Request) -> dict[str, Any]:
     return {"status": "ok", "device_transport": s.link.transport_kind,
             "link_state": "TETHERED" if s.link.linked else "STANDALONE",
             "planner_mode": s.planner_mode, "stt_mode": s.stt.status, "tts_mode": s.tts.status,
-            "revision": s.manager.revision}
+            "revision": s.manager.revision, "device_known": s.device_known()}
 
 
 @router.get("/state")

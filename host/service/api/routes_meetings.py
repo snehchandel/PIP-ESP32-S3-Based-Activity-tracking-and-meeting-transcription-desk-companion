@@ -492,6 +492,8 @@ def _meeting_settings(req: Request) -> dict[str, Any]:
             "speech_models": list(s.MEETING_STT_MODELS), "gpu_speech": cuda_usable(),
             "transcript_cleanup": s.transcript_cleanup(),
             "summary_template": s.meetings.default_template(),
+            "recordings_dir": str(s.meetings.dir), "recordings_dir_default": str(s.meetings.data_dir / "meetings"),
+            "recordings_dir_custom": bool(p.get("recordings_dir")), "can_pick_folder": s.pick_folder is not None,
             "local_ai": s.local_ai.status(),
             "obsidian": {"vault": vault, "folder": str(p.get("obsidian_folder") or DEFAULT_FOLDER),
                          "enabled": s.vault() is not None, "detected": detected_vaults()}}
@@ -513,6 +515,8 @@ class MeetingSettingsIn(BaseModel):
                                      pattern="^(auto|parakeet-tdt-0.6b-v3|small.en|medium.en|large-v3-turbo|large-v3)$")
     transcript_cleanup: bool | None = None
     summary_template: str | None = Field(default=None, min_length=1, max_length=40)
+    recordings_dir: str | None = Field(default=None, max_length=400)  # "" = back to the default folder
+    move_existing: bool = False  # also move the recordings already made into the new folder
 
 
 @router.put("/settings/meetings")
@@ -537,6 +541,19 @@ def set_meeting_settings(body: MeetingSettingsIn, req: Request) -> dict[str, Any
     if body.speech_model is not None:
         s.settings.save_prefs(meeting_stt_model=body.speech_model)
         s.meetings.set_speech_model(s.meeting_stt_model())  # from the next transcription on
+    if body.recordings_dir is not None:
+        target = Path(body.recordings_dir.strip()) if body.recordings_dir.strip() else s.meetings.data_dir / "meetings"
+        if not target.is_absolute():
+            raise HTTPException(422, r"Use a full folder path, like D:\Meetings")
+        try:
+            if body.move_existing:
+                moved = s.meetings.move_recordings(target)
+                s.db.log("INFO", "meetings", f"recordings moved to {target} ({moved})")
+            else:
+                s.meetings.set_recordings_dir(target)
+        except OSError as e:
+            raise HTTPException(409, f"PIP can't write to that folder: {e.strerror or e}") from e
+        s.settings.save_prefs(recordings_dir=body.recordings_dir.strip())
     if body.summary_template is not None:
         if s.meetings.templates.get(body.summary_template).id != body.summary_template:
             raise HTTPException(404, "no such summary format")
@@ -550,6 +567,32 @@ def set_meeting_settings(body: MeetingSettingsIn, req: Request) -> dict[str, Any
     if vault_changed and s.vault() is not None:  # write every meeting there now, in the background
         threading.Thread(target=s.meetings.sync_vault_all, name="pip-vault-sync", daemon=True).start()
     return _meeting_settings(req)
+
+
+@router.post("/settings/pick-folder")
+async def pick_folder(req: Request, start: str = "") -> dict[str, Any]:
+    """Windows' folder dialog (only in the desktop app's own window)."""
+    s = svc(req)
+    if s.pick_folder is None:
+        raise HTTPException(501, "type the folder path instead")
+    return {"path": await asyncio.to_thread(s.pick_folder, start) or ""}
+
+
+@router.post("/app/open-folder")  # this PC only: not under /meetings, which keys can reach
+def open_folder(req: Request, mid: str | None = None) -> dict[str, Any]:
+    """Show the recordings folder (or one meeting's recording) in Windows Explorer."""
+    import os
+    import subprocess
+
+    s = svc(req)
+    target = s.meetings.dir
+    if mid:
+        m = _meeting(req, mid)
+        if m.get("audio_path") and Path(m["audio_path"]).exists():
+            subprocess.Popen(["explorer", "/select,", str(Path(m["audio_path"]))])  # noqa: S603,S607 - fixed program
+            return {"opened": str(m["audio_path"])}
+    os.startfile(str(target))  # type: ignore[attr-defined]  # noqa: S606 - Windows only, a folder we own
+    return {"opened": str(target)}
 
 
 MODEL_NAME = r"^[\w][\w.:/-]{1,79}$"  # an Ollama model name, e.g. qwen3:8b or hf.co/org/model:Q4_K_M

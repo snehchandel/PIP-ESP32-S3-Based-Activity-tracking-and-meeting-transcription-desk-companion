@@ -241,10 +241,20 @@ class DesktopApp:
         svcs = app.state.services
         self.svcs = svcs
         svcs.restart_app = self.restart
+        svcs.pick_folder = self.pick_folder
         if self.install_gpu and not svcs.gpu_pack.installed():
             svcs.gpu_pack.start()
         log.info("PIP service running at %s (data in %s)", self.url, paths.data_dir())
         return True
+
+    def pick_folder(self, start: str = "") -> str | None:
+        """Windows' folder dialog over PIP's window (Settings > Meetings > recordings folder)."""
+        if self.window is None:
+            return None
+        import webview
+
+        got = self.window.create_file_dialog(webview.FOLDER_DIALOG, directory=start or "")
+        return str(got[0]) if got else None
 
     # window
     def show(self) -> None:

@@ -230,6 +230,36 @@ class MeetingService:
         self._redo: dict[str, dict[str, Any]] = {}  # re-transcriptions: speech model + the old names to carry over
 
     # ---- recording (device link thread) -------------------------------------------------------------
+    def set_recordings_dir(self, folder: Path) -> Path:
+        """Where new recordings go (Settings > Meetings). Raises OSError if the folder can't be written."""
+        folder = Path(folder).expanduser()
+        folder.mkdir(parents=True, exist_ok=True)
+        probe = folder / ".pip-write-test"
+        probe.write_bytes(b"ok")
+        probe.unlink()
+        self.dir = folder
+        return folder
+
+    def move_recordings(self, folder: Path) -> int:
+        """Move every finished meeting's audio (and its separate tracks) into `folder`. Returns how many moved."""
+        import shutil
+
+        folder = self.set_recordings_dir(folder)
+        moved = 0
+        busy = {r.mid for r in self._rec.values()}
+        for m in self.repo.list():
+            src = Path(m.get("audio_path") or "")
+            if m["id"] in busy or not src.is_file() or src.parent.resolve() == folder.resolve():
+                continue
+            dst = folder / src.name
+            shutil.move(str(src), dst)
+            tracks = src.with_suffix(".tracks.raw")
+            if tracks.is_file():
+                shutil.move(str(tracks), folder / tracks.name)
+            self.repo.update(m["id"], audio_path=str(dst))
+            moved += 1
+        return moved
+
     def default_title(self, start: datetime) -> str:
         """The calendar item around the start time names the meeting; else "Meeting · Tue Nov 24, 14:32"."""
         local = start.astimezone(self.m.tz)
@@ -511,7 +541,9 @@ class MeetingService:
         people = [sp["name"] for sp in m.get("speakers", [])]
         words = self.vocabulary()
         day = act_mod.meeting_day(m)
+        notes = " ".join(str(m.get("notes") or "").split())[:1500]
         return "\n".join(x for x in (f"Speakers: {', '.join(people)}" if people else "",
+                                     f"Context from the user (who, what, why - use it, don't quote it): {notes}" if notes else "",
                                      f"Spellings of names and terms: {', '.join(words)}" if words else "",
                                      f"Meeting date: {day.strftime('%A %Y-%m-%d')}",
                                      self._known_topics(m)) if x)
@@ -754,7 +786,8 @@ class MeetingService:
         """"room" / "call" per line for a PC recording that kept both tracks, else None."""
         from ..capture.pc import channel_of
 
-        tracks = self.dir / f"{mid}.tracks.raw"
+        m = self.repo.get(mid)
+        tracks = Path(m["audio_path"]).with_suffix(".tracks.raw") if m and m.get("audio_path") else self.dir / f"{mid}.tracks.raw"
         if not tracks.exists():
             return None
         out = [channel_of(tracks, s["start_s"], s["end_s"]) for s in segments]
@@ -1153,7 +1186,7 @@ class MeetingService:
                 self._sq.remove(mid)
         try:
             Path(m["audio_path"]).unlink(missing_ok=True)
-            (self.dir / f"{mid}.tracks.raw").unlink(missing_ok=True)  # a PC recording's separate tracks
+            Path(m["audio_path"]).with_suffix(".tracks.raw").unlink(missing_ok=True)  # a PC recording's separate tracks
         except OSError:
             log.warning("could not delete %s", m["audio_path"])
         vault = self.vault()
