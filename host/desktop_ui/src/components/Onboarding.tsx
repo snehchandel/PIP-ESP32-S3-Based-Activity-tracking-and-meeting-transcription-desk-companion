@@ -6,7 +6,7 @@ import { useLive } from "../api/live";
 import type { MicLevel, MicOption, SetupStatus } from "../api/types";
 import { cn } from "../lib/utils";
 import { ConnectionCard } from "./DeviceCards";
-import { PairPhoneDialog } from "./PairPhone";
+import { PhoneWizard, PipWizard } from "./wizards";
 import { PipMark } from "./PipMark";
 import { Button } from "./ui/button";
 import { Input, Label, Select } from "./ui/primitives";
@@ -46,6 +46,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
   const [mic, setMic] = useState("");
   const [level, setLevel] = useState<MicLevel | "busy" | null>(null);
   const [phone, setPhone] = useState(false);
+  const [pipWiz, setPipWiz] = useState(false);
   const [i, setI] = useState(0);
 
   const load = useCallback(() => {
@@ -163,7 +164,9 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
               {st?.pip.connected ? <><Check size={16} aria-hidden /> PIP is connected ({st.pip.transport === "USB_HARDWARE" ? "USB cable" : st.pip.transport.toLowerCase()}).</>
                 : <><Loader2 size={14} className="animate-spin" aria-hidden /> Waiting for PIP… plug it in with a USB-C data cable.</>}</p>
             {st?.pip.connected && <ConnectionCard />}
-            <p className="mt-3 text-xs text-muted">No cable at hand? PIP can join Wi-Fi with your phone: on PIP, hold <b>BOOT</b> for a second on the home screen, pick <b>Wi-Fi with my phone</b> and scan the QR code on its screen. Then pair this PC under Device › Pair over Wi-Fi.</p>
+            <p className="mt-3 text-sm text-muted">No cable at hand? <button className="font-semibold text-ink underline" onClick={() => setPipWiz(true)}>Connect
+              PIP over Wi-Fi step by step</button> (with your phone, the router's WPS button, or a code).</p>
+            {pipWiz && <PipWizard open onOpenChange={setPipWiz} onDone={load} />}
           </Shell>)}
 
         {id === "phone" && (
@@ -171,7 +174,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             onNext={next} skip={next}>
             <Button variant="primary" onClick={() => setPhone(true)}><Smartphone size={14} aria-hidden /> Show the QR code</Button>
             {(st?.apps ?? 0) > 0 && <p className="mt-3 flex items-center gap-2 text-sm text-sage"><Check size={16} aria-hidden /> A phone or app is connected.</p>}
-            <PairPhoneDialog open={phone} onOpenChange={setPhone} onDone={load} />
+            {phone && <PhoneWizard open onOpenChange={setPhone} onDone={load} />}
           </Shell>)}
 
         {id === "kimi" && (

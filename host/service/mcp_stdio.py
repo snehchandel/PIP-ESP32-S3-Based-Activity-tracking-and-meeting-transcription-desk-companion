@@ -4,7 +4,7 @@
     PIP.exe --mcp                          (the packaged app)
 
 PIP itself must be running; every tool goes to its API on 127.0.0.1. Set PIP_MCP_KEY to a connected-app key to
-limit what the assistant may do (Settings > Connected apps); without it the assistant has the desktop app's rights."""
+limit what the assistant may do (Settings > Connections); without it the assistant has the desktop app's rights."""
 from __future__ import annotations
 
 import io

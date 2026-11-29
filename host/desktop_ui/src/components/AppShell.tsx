@@ -1,9 +1,9 @@
-import { AlarmClock, CalendarDays, Check, Cpu, Crosshair, Mic, Settings, Sun, Users } from "lucide-react";
+import { AlarmClock, CalendarDays, Check, Cpu, Crosshair, Keyboard, Mic, Settings, Sun, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { api } from "../api/client";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import { cn } from "../lib/utils";
 import { PipMark } from "./PipMark";
 import { StatusPill } from "./StatusPill";
@@ -16,9 +16,14 @@ export const NAV = [
   { to: "/focus", label: "Focus", icon: Crosshair },
   { to: "/meetings", label: "Meetings", icon: Users },
   { to: "/alarms", label: "Alarms", icon: AlarmClock },
-  { to: "/device", label: "Device", icon: Cpu },
+  { to: "/device", label: "PIP device", icon: Cpu, pip: true },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
+
+/** The views in the sidebar: "PIP device" only once a board was connected to this app. */
+export function navFor(pipKnown: boolean) {
+  return NAV.filter((n) => pipKnown || !("pip" in n));
+}
 
 function AlarmBanner() {
   const { state, run } = useLive();
@@ -131,31 +136,44 @@ function ConfirmBanner() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { error } = useLive();
+  const pip = usePip();
+  const nav = navFor(pip.known);
+  const [help, setHelp] = useState(false);
   return (
-    <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <PipMark size={30} />
-            <div className="leading-tight">
-              <p className="text-lg font-black tracking-tight">PIP</p>
-              <p className="hidden text-[11px] text-muted sm:block">Plan · Focus · Achieve</p>
-            </div>
+    <div className="flex min-h-full">
+      <aside aria-label="Sidebar" className="sticky top-0 z-30 flex h-screen w-[68px] shrink-0 flex-col border-r border-line bg-paper/95
+        px-2 py-3 backdrop-blur lg:w-[188px] lg:px-3">
+        <div className="mb-4 flex items-center gap-2.5 px-1.5">
+          <PipMark size={30} />
+          <div className="hidden leading-tight lg:block">
+            <p className="text-lg font-black tracking-tight">PIP</p>
+            <p className="text-[11px] text-muted">Plan · Focus · Achieve</p>
           </div>
-          <nav aria-label="Main" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto pb-1 lg:order-2 lg:w-auto lg:flex-1
-            lg:justify-center lg:pb-0">
-            {NAV.map((n, i) => (
-              <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-keyshortcuts={String(i + 1)}
-                className={({ isActive }) => cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold",
-                  isActive ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>
-                <n.icon size={15} aria-hidden /> {n.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="order-2 ml-auto lg:order-3"><StatusPill /></div>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 sm:px-6">
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+          {nav.map((n, i) => (
+            <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-keyshortcuts={String(i + 1)} title={`${n.label} (${i + 1})`}
+              className={({ isActive }) => cn("flex items-center justify-center gap-2.5 rounded-xl px-2 py-2.5 text-sm font-semibold lg:justify-start lg:px-3",
+                isActive ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>
+              <n.icon size={18} aria-hidden /> <span className="hidden lg:inline">{n.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-2 space-y-2">
+          {pip.known && <div className="hidden lg:block"><StatusPill /></div>}
+          <div className="relative">
+            <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} title="Keyboard shortcuts"
+              className="flex w-full items-center justify-center gap-2.5 rounded-xl px-2 py-2 text-sm text-muted hover:bg-paper-2 lg:justify-start lg:px-3">
+              <Keyboard size={16} aria-hidden /> <span className="hidden lg:inline">Shortcuts</span></button>
+            {help && <div role="dialog" aria-label="Keyboard shortcuts" className="absolute bottom-11 left-0 z-40 w-64 rounded-2xl border border-line bg-white p-3 text-xs shadow-xl">
+              <p><kbd>Space</kbd> start / pause the timer</p><p><kbd>N</kbd> brain dump · <kbd>S</kbd> split the step</p>
+              <p><kbd>1</kbd>–<kbd>{nav.length}</kbd> switch views</p>
+              <p className="mt-1 text-muted">In a meeting: <kbd>Space</kbd> play · <kbd>J</kbd>/<kbd>L</kbd> ±5 s · <kbd>/</kbd> search · <kbd>N</kbd> next match</p>
+            </div>}
+          </div>
+        </div>
+      </aside>
+      <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-5 sm:px-6">
         <AlarmBanner />
         <ErrorBanner />
         <AckBanner />
@@ -165,9 +183,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           {error}</p>}
         {children}
       </main>
-      <footer className="border-t border-line px-6 py-3 text-center text-xs text-muted">
-        Shortcuts: <kbd>Space</kbd> timer · <kbd>N</kbd> brain dump · <kbd>S</kbd> split step · <kbd>1–8</kbd> views
-      </footer>
     </div>
   );
 }

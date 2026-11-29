@@ -2,7 +2,7 @@ import { CheckCheck, HelpCircle, Mic, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "../api/client";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import type { Activity, Plan, PlanResult, VoiceSession } from "../api/types";
 
 const ACTIVITIES: [Activity, string][] = [["CALENDAR", "Calendar"], ["BRAIN_DUMP", "Brain dump"], ["FOCUS", "Focus"], ["ALARMS", "Alarms"]];
@@ -80,6 +80,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
 
 export default function VoiceView() {
   const { run, state } = useLive();
+  const pip = usePip();
   const loc = useLocation() as { state?: { text?: string } };
   const [text, setText] = useState(loc.state?.text ?? "");
   const [result, setResult] = useState<PlanResult | null>(null);
@@ -102,7 +103,8 @@ export default function VoiceView() {
   };
   return (
     <>
-      <PageHeader title="Brain Dump" subtitle="Type or hold KEY on PIP. Review the plan before anything is saved." />
+      <PageHeader title="Brain Dump" subtitle={pip.known ? "Type or hold KEY on PIP. Review the plan before anything is saved."
+        : "Type what's on your mind. Review the plan before anything is saved."} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card aria-label="Brain dump input">
           <CardTitle aside={voice && DEVICE_VOICE.has(voice.status) ? <Badge tone="amber"><Mic size={12} aria-hidden />

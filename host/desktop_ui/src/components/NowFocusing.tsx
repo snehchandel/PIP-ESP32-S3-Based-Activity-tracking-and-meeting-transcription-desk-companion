@@ -1,7 +1,7 @@
 import { ArrowRight, Coffee, Pause, Play, SkipForward } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import { fmtMs, useLive } from "../api/live";
+import { fmtMs, useLive, usePip } from "../api/live";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Card } from "./ui/primitives";
@@ -11,6 +11,7 @@ import { Card } from "./ui/primitives";
    from a break), so the two pages never show the same big timer twice. */
 export function NowFocusing() {
   const { state, run } = useLive();
+  const pip = usePip();
   const task = state?.active_task;
   const openFocus = (
     <Button asChild size="sm" variant="ghost">
@@ -21,7 +22,7 @@ export function NowFocusing() {
   if (!state || !task) {
     return (
       <Card aria-label="Now focusing" className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-        <p className="text-sm text-muted">Nothing in focus yet. Dump a thought above (or hold KEY on PIP) and pick one thing.</p>
+        <p className="text-sm text-muted">Nothing in focus yet. Dump a thought above{pip.known ? " (or hold KEY on PIP)" : ""} and pick one thing.</p>
         {openFocus}
       </Card>
     );

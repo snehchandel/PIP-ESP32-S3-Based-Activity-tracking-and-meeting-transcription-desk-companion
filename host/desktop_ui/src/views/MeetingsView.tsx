@@ -1,5 +1,5 @@
-import { Cpu, LayoutList, Laptop, Loader2, Mic, Search, Smartphone, Sparkles, Trash2, Upload, Users, Waypoints, X } from "lucide-react";
-import type { DragEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Cpu, Laptop, LayoutList, Loader2, Mic, Plus, Search, Smartphone, Sparkles, Trash2, Upload, Users, Waypoints, X } from "lucide-react";
+import type { DragEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
@@ -7,31 +7,25 @@ import { useLive } from "../api/live";
 import type { MeetingAnswer, MeetingHit, MeetingList, MeetingListItem } from "../api/types";
 import { MeetingGraphView, meetingOf } from "../components/MeetingGraph";
 import { MeetingReview, StatusBadge } from "../components/MeetingReview";
-import { RecordPanel } from "../components/RecordPanel";
+import { NewRecordingDialog, RecordingStrip } from "../components/RecordPanel";
 import { Button } from "../components/ui/button";
-import { Badge, Card, CardTitle, Empty, Input, PageHeader } from "../components/ui/primitives";
-import { clock, when } from "../lib/meetingFormat";
+import { Dialog } from "../components/ui/dialog";
+import { Empty, Input } from "../components/ui/primitives";
+import { clock } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
 
-/* Meetings: record one (this PC, PIP or a phone), find one (search every transcript, or ask a question), and review
-   it (MeetingReview). Everything is transcribed and summarised on this PC. */
+/* Meetings: a sidebar to start a recording, find a meeting (words in any transcript, or a question) and pick one;
+   the meeting itself on the right (MeetingReview). Everything is transcribed and summarised on this PC. */
 
 const AUDIO = /\.(m4a|mp3|wav|ogg|oga|opus|flac|webm|aac|mp4|mov|mkv|wma)$/i;
 const SOURCE_ICON = { DEVICE: Mic, PC: Laptop, PHONE: Smartphone, APP: Smartphone, IMPORT: Upload } as const;
 
-function useImport(onDone: (id: string) => void) {
-  const { run } = useLive();
-  const [busy, setBusy] = useState("");
-  const upload = useCallback(async (f: File) => {
-    setBusy(f.name);
-    const r = await run(() => api.importMeeting(f, f.name.replace(/\.[^.]+$/, "")));
-    setBusy("");
-    if (r) onDone(r.id);
-  }, [run, onDone]);
-  return { busy, upload };
+function dayLabel(iso: string): string {
+  const d = new Date(iso), today = new Date();
+  const days = Math.round((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000);
+  return days === 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : d.toLocaleDateString([], { month: "long", year: "numeric" });
 }
 
-/** One box: Enter finds the words in every transcript and summary (no AI); "Ask" answers a question from them. */
 function FindBox({ onOpen }: { onOpen: (id: string, at?: number) => void }) {
   const { run } = useLive();
   const [q, setQ] = useState("");
@@ -55,36 +49,32 @@ function FindBox({ onOpen }: { onOpen: (id: string, at?: number) => void }) {
   return (
     <div className="space-y-2">
       <div className="relative">
-        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-        <Input aria-label="Search all meetings or ask a question" className="pl-9 pr-8" value={q}
-          placeholder="Search all meetings…" onChange={(e) => setQ(e.target.value)}
+        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+        <Input aria-label="Search all meetings or ask a question" className="h-9 pl-8 pr-7 text-sm" value={q}
+          placeholder="Search or ask…" onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void go("find"); if (e.key === "Escape") clear(); }} />
         {q && <button aria-label="Clear the search" onClick={clear} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-paper-2">
-          <X size={14} /></button>}
+          <X size={13} /></button>}
       </div>
-      {ok && (
-        <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" disabled={busy !== ""} onClick={() => void go("find")}>
-            {busy === "find" ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Search size={13} aria-hidden />} Find</Button>
-          <Button size="sm" variant="primary" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("local")}
-            title="Answer it from your meetings, on this PC">
-            {busy === "local" ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Cpu size={13} aria-hidden />} Ask</Button>
-          <Button size="sm" variant="ghost" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("kimi")} title="Ask Kimi instead (uses your AI budget)">
-            {busy === "kimi" ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />} Kimi</Button>
-        </div>)}
-      {answer && (
-        <div className="space-y-2 rounded-xl border border-line bg-white/70 p-3 text-sm" role="status">
-          <p className="whitespace-pre-line leading-relaxed">{answer.answer}</p>
-          {answer.sources.length > 0 && <div className="flex flex-wrap gap-1.5">{answer.sources.map((s, i) => (
-            <button key={i} className="rounded-full border border-line bg-white px-2 py-0.5 text-xs hover:bg-paper-2"
-              onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>{s.title}{s.at && ` @ ${s.at}`}</button>))}</div>}
-          <p className="text-xs text-muted">Answered by {answer.engine.startsWith("local/") ? "this PC" : answer.engine}.</p>
-        </div>)}
+      {ok && <div className="flex flex-wrap gap-1">
+        <Button size="sm" disabled={busy !== ""} onClick={() => void go("find")}>
+          {busy === "find" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Search size={12} aria-hidden />} Find</Button>
+        <Button size="sm" variant="primary" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("local")} title="Answer it from your meetings, on this PC">
+          {busy === "local" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Cpu size={12} aria-hidden />} Ask</Button>
+        <Button size="sm" variant="ghost" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("kimi")} title="Ask Kimi instead (uses your AI budget)">
+          {busy === "kimi" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Sparkles size={12} aria-hidden />} Kimi</Button>
+      </div>}
+      {answer && <div className="space-y-2 rounded-xl border border-line bg-white p-3 text-sm" role="status">
+        <p className="whitespace-pre-line leading-relaxed">{answer.answer}</p>
+        {answer.sources.length > 0 && <div className="flex flex-wrap gap-1">{answer.sources.map((s, i) => (
+          <button key={i} className="rounded-full border border-line px-2 py-0.5 text-xs hover:bg-paper-2" onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>
+            {s.title}{s.at && ` @ ${s.at}`}</button>))}</div>}
+        <p className="text-xs text-muted">Answered by {answer.engine.startsWith("local/") ? "this PC" : answer.engine}.</p></div>}
       {hits && (hits.length === 0 ? <p className="text-sm text-muted">Nothing found.</p> : (
-        <ul className="max-h-80 space-y-0.5 overflow-y-auto rounded-xl border border-line bg-white/70 p-1">
+        <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-xl border border-line bg-white p-1">
           {hits.map((h, i) => (
-            <li key={i}><button className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-paper-2/70" onClick={() => onOpen(h.meeting_id, h.start_s)}>
-              <span className="font-semibold">{h.title}</span> <span className="text-xs text-muted">{h.date}{h.at && ` @ ${h.at}`}{h.speaker && ` · ${h.speaker}`}</span>
+            <li key={i}><button className="w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-paper-2/70" onClick={() => onOpen(h.meeting_id, h.start_s)}>
+              <span className="font-semibold">{h.title}</span> <span className="text-muted">{h.date}{h.at && ` @ ${h.at}`}</span>
               <span className="block text-muted">{h.snippet.split("**").map((part, j) => (j % 2 ? <b key={j} className="text-ink">{part}</b> : <span key={j}>{part}</span>))}</span>
             </button></li>))}
         </ul>))}
@@ -96,59 +86,63 @@ function MeetingRow({ m, selected, onPick }: { m: MeetingListItem; selected: boo
   const Icon = SOURCE_ICON[m.source as keyof typeof SOURCE_ICON] ?? Mic;
   return (
     <button onClick={onPick} aria-pressed={selected}
-      className={cn("w-full rounded-xl border px-3 py-2 text-left", selected ? "border-ink bg-white" : "border-line bg-white/50 hover:bg-white")}>
-      <p className="flex items-center gap-1.5 truncate text-sm font-semibold"><Icon size={12} className="shrink-0 text-muted" aria-hidden />
+      className={cn("w-full rounded-xl px-2.5 py-2 text-left", selected ? "bg-ink text-paper" : "hover:bg-paper-2")}>
+      <p className="flex items-center gap-1.5 truncate text-sm font-semibold"><Icon size={12} className="shrink-0 opacity-60" aria-hidden />
         <span className="truncate">{m.title}</span></p>
-      <p className="text-xs text-muted">{when(m)} · <span className="tabular">{clock(m.duration_s)}</span></p>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-        {m.status !== "READY" && <StatusBadge m={m} />}
-        {(m.summary_status === "QUEUED" || m.summary_status === "SUMMARIZING") && <Badge><Loader2 size={11} className="animate-spin" aria-hidden />Summarising</Badge>}
-        {m.speaker_names.length > 0 && <span className="flex items-center gap-1 truncate text-xs text-muted"><Users size={11} aria-hidden /> {m.speaker_names.join(", ")}</span>}
-      </div>
+      <p className={cn("text-xs", selected ? "text-paper/70" : "text-muted")}>
+        {new Date(m.started_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · <span className="tabular">{clock(m.duration_s)}</span>
+        {m.speaker_names.length > 0 && <> · <Users size={10} className="inline" aria-hidden /> {m.speaker_names.length}</>}</p>
+      {(m.status !== "READY" || m.summary_status === "QUEUED" || m.summary_status === "SUMMARIZING") && <div className="mt-1">
+        {m.status !== "READY" ? <StatusBadge m={m} /> : <span className="text-xs">Writing the note…</span>}</div>}
     </button>
   );
 }
 
 export default function MeetingsView() {
-  const { meetingEvt, run, streamsN } = useLive();
+  const { meetingEvt, run, streamsN, pcRec } = useLive();
   const [list, setList] = useState<MeetingList | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [jump, setJump] = useState<{ t: number; n: number } | null>(null);
   const [node, setNode] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
+  const [rec, setRec] = useState(false);
+  const [voicesOpen, setVoicesOpen] = useState(false);
+  const [importing, setImporting] = useState("");
   const [params, setParams] = useSearchParams();
   const tab = params.get("view") === "graph" ? "graph" : "list";
   const setTab = (t: "list" | "graph") => setParams(t === "graph" ? { view: "graph" } : {}, { replace: true });
   const input = useRef<HTMLInputElement>(null);
   const pick = (id: string | null) => { setSel(id); setNode(id ? `meeting:${id}` : null); };
-  const open = (id: string, at?: number) => { pick(id); setJump(at !== undefined ? { t: at, n: Date.now() } : null); };
+  const open = (id: string, at?: number) => { pick(id); setTab("list"); setJump(at !== undefined ? { t: at, n: Date.now() } : null); };
   const pickNode = (id: string | null) => { setNode(id); const mid = meetingOf(id); if (mid) setSel(mid); };
-  const openInList = (mid: string) => { setSel(mid); setTab("list"); window.scrollTo({ top: 0 }); };
-  const tabKeys = (e: ReactKeyboardEvent) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault();
-    const next = tab === "list" ? "graph" : "list";
-    setTab(next);
-    document.getElementById(`meetings-tab-${next}`)?.focus();
-  };
   const [voices, setVoices] = useState<{ id: string; name: string }[]>([]);
   const load = useCallback(() => {
     void api.meetings().then((l) => {
       setList(l);
-      setSel((s) => (s && l.meetings.some((m) => m.id === s) ? s : l.meetings[0]?.id ?? null));
+      setSel((s) => (s && l.meetings.some((m) => m.id === s) ? s : l.meetings.find((m) => !m.archived)?.id ?? null));
     }).catch(() => undefined);
     void api.voices().then(setVoices).catch(() => undefined);
   }, []);
-  useEffect(() => { load(); }, [load, streamsN]);
+  useEffect(() => { load(); }, [load, streamsN, pcRec.active]);
   const tick = meetingEvt.status === "TRANSCRIBING" && meetingEvt.progress !== undefined;
   useEffect(() => { if (meetingEvt.n > 0 && !tick) load(); }, [meetingEvt, tick, load]);
-  const imported = useCallback((id: string) => { pick(id); load(); }, [load]);
-  const { busy: importing, upload } = useImport(imported);
+  const upload = async (f: File) => {
+    setImporting(f.name);
+    const r = await run(() => api.importMeeting(f, f.name.replace(/\.[^.]+$/, "")));
+    setImporting("");
+    if (r) { pick(r.id); load(); }
+  };
 
   const all: MeetingListItem[] = (list?.meetings ?? []).map((m) => (tick && m.id === meetingEvt.id
     ? { ...m, status: "TRANSCRIBING", progress: meetingEvt.progress ?? m.progress } : m));
   const items = all.filter((m) => !m.archived);
   const archived = all.filter((m) => m.archived);
+  const groups: [string, MeetingListItem[]][] = [];
+  for (const m of items) {
+    const g = dayLabel(m.started_at);
+    if (!groups.length || groups[groups.length - 1][0] !== g) groups.push([g, []]);
+    groups[groups.length - 1][1].push(m);
+  }
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDrop(false);
@@ -158,65 +152,78 @@ export default function MeetingsView() {
 
   return (
     <div onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrop(true); } }}
-      onDragLeave={(e) => { if (e.currentTarget === e.target) setDrop(false); }} onDrop={onDrop} className="relative">
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setDrop(false); }} onDrop={onDrop}
+      className="relative -my-1 grid gap-4 lg:grid-cols-[264px_minmax(0,1fr)]">
       {drop && <div className="pointer-events-none fixed inset-4 z-40 flex items-center justify-center rounded-3xl border-4 border-dashed border-amber bg-paper/80 text-xl font-bold">
         Drop the recording to transcribe it</div>}
-      <PageHeader title="Meetings"
-        subtitle="Record on this PC, on PIP or with a phone. Transcribed and summarised on this PC — nothing leaves it."
-        actions={<>
-          <input ref={input} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.webm" className="hidden" aria-label="Audio file to transcribe"
-            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
-          <Button size="sm" disabled={!!importing} onClick={() => input.current?.click()} title="Or drag a file onto this page">
-            {importing ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Upload size={14} aria-hidden />}
-            {importing ? `Importing ${importing}…` : "Import a recording"}</Button>
-          <div role="tablist" aria-label="Meetings view" className="inline-flex rounded-full border border-line bg-white/70 p-0.5" onKeyDown={tabKeys}>
+
+      <aside aria-label="Meetings" className="flex min-h-0 flex-col gap-3 lg:sticky lg:top-5 lg:h-[calc(100vh-40px)]">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl font-extrabold tracking-tight">Meetings</h1>
+          <div role="tablist" aria-label="Meetings view" className="inline-flex rounded-full border border-line bg-white/70 p-0.5">
             {([["list", "List", LayoutList], ["graph", "Graph", Waypoints]] as const).map(([t, name, Icon]) => (
               <button key={t} id={`meetings-tab-${t}`} type="button" role="tab" aria-selected={tab === t} aria-controls={`meetings-panel-${t}`}
-                tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)}
-                className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors",
-                  tab === t ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>
-                <Icon size={14} aria-hidden /> {name}</button>))}
+                title={name} onClick={() => setTab(t)}
+                className={cn("inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold", tab === t ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>
+                <Icon size={13} aria-hidden /> {name}</button>))}
           </div>
-        </>} />
-      {tab === "graph" ? (
-        <div role="tabpanel" id="meetings-panel-graph" aria-labelledby="meetings-tab-graph">
-          <MeetingGraphView selected={node} onSelect={pickNode} onOpenMeeting={openInList} />
         </div>
-      ) : (
-        <div role="tabpanel" id="meetings-panel-list" aria-labelledby="meetings-tab-list">
-          <RecordPanel onOpen={(id) => { load(); pick(id); }} />
-          <div className="grid gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
-            <div className="space-y-4">
-              <Card aria-label="All meetings" className="p-3">
-                <FindBox onOpen={open} />
-                <div className="mt-3 border-t border-line pt-3">
-                  {items.length === 0 ? <Empty>No meetings yet. Record one above, or drop an audio file on this page.</Empty> : (
-                    <ul className="space-y-1.5">{items.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>)}
-                </div>
-                {archived.length > 0 && (
-                  <details className="mt-3 border-t border-line pt-2">
-                    <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-muted">Archived ({archived.length})</summary>
-                    <p className="mt-1 text-xs text-muted">Kept, but left out of search, questions, action lists and the calendar.</p>
-                    <ul className="mt-1.5 space-y-1">{archived.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
-                  </details>)}
-                {list && list.status.queued > 0 && <p className="mt-2 text-xs text-muted">{list.status.queued} waiting to be transcribed.</p>}
-                {list && list.status.summaries_queued > 0 && <p className="mt-1 text-xs text-muted">{list.status.summaries_queued} summary(ies) in progress or waiting.</p>}
-              </Card>
-              <Card aria-label="Remembered voices" className="p-4">
-                <CardTitle>Remembered voices</CardTitle>
-                {voices.length === 0 ? <p className="text-xs text-muted">Name a speaker in a meeting and PIP learns their voice.</p> : (
-                  <ul className="space-y-1">{voices.map((v) => (
-                    <li key={v.id} className="flex items-center justify-between gap-2 text-sm"><span className="truncate">{v.name}</span>
-                      <Button size="sm" variant="ghost" aria-label={`Forget ${v.name}'s voice`}
-                        onClick={async () => { await run(() => api.forgetVoice(v.id)); load(); }}><Trash2 size={13} aria-hidden /> Forget</Button></li>))}</ul>)}
-              </Card>
-            </div>
+        <div className="flex gap-2">
+          <Button variant="amber" className="flex-1" onClick={() => setRec(true)} disabled={pcRec.active}>
+            <Plus size={15} aria-hidden /> New recording</Button>
+          <input ref={input} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.webm" className="hidden" aria-label="Audio file to transcribe"
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
+          <Button size="icon" disabled={!!importing} onClick={() => input.current?.click()} title="Import a recording (or drop a file on this page)" aria-label="Import a recording">
+            {importing ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Upload size={15} aria-hidden />}</Button>
+        </div>
+        <FindBox onOpen={open} />
+        <nav aria-label="All meetings" className="min-h-0 flex-1 overflow-y-auto pr-1">
+          {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
+            <div key={g} className="mb-2">
+              <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{g}</p>
+              <ul className="space-y-0.5">{ms.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
+            </div>))}
+          {archived.length > 0 && (
+            <details className="mt-2 border-t border-line pt-2">
+              <summary className="cursor-pointer px-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Archived ({archived.length})</summary>
+              <ul className="mt-1 space-y-0.5">{archived.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
+            </details>)}
+        </nav>
+        <div className="flex items-center justify-between border-t border-line pt-2 text-xs text-muted">
+          <span>{list && list.status.queued > 0 ? `${list.status.queued} waiting to be transcribed` : `${items.length} meeting${items.length === 1 ? "" : "s"}`}</span>
+          <button className="underline" onClick={() => setVoicesOpen(true)}>Voices PIP knows ({voices.length})</button>
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        <RecordingStrip onOpen={(id) => { load(); open(id); }} />
+        {tab === "graph" ? (
+          <div role="tabpanel" id="meetings-panel-graph" aria-labelledby="meetings-tab-graph">
+            <MeetingGraphView selected={node} onSelect={pickNode} onOpenMeeting={(mid) => open(mid)} />
+          </div>
+        ) : (
+          <div role="tabpanel" id="meetings-panel-list" aria-labelledby="meetings-tab-list">
             {sel ? <MeetingReview key={sel} id={sel} jumpTo={jump} onDeleted={() => { pick(null); load(); }}
               onShowInGraph={() => { setNode(`meeting:${sel}`); setTab("graph"); }} />
-              : <Card><Empty>Pick a meeting to review it.</Empty></Card>}
+              : <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line text-center">
+                <p className="text-lg font-bold">Record your first meeting</p>
+                <p className="max-w-md text-sm text-muted">With this PC's microphone (and the sound of a call), a phone{list?.meetings.length === 0 ? "" : ""} or PIP.
+                  It's transcribed and summarised on this PC - nothing leaves it.</p>
+                <Button variant="amber" size="lg" onClick={() => setRec(true)}><Plus size={16} aria-hidden /> New recording</Button>
+              </div>}
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      <NewRecordingDialog open={rec} onOpenChange={setRec} />
+      <Dialog open={voicesOpen} onOpenChange={setVoicesOpen} title="Voices PIP knows"
+        description="Name a speaker in a meeting and PIP recognises that voice next time. Forget one to stop that.">
+        {voices.length === 0 ? <p className="text-sm text-muted">None yet.</p> : (
+          <ul className="space-y-1">{voices.map((v) => (
+            <li key={v.id} className="flex items-center justify-between gap-2 text-sm"><span className="truncate">{v.name}</span>
+              <Button size="sm" variant="ghost" aria-label={`Forget ${v.name}'s voice`} onClick={async () => { await run(() => api.forgetVoice(v.id)); load(); }}>
+                <Trash2 size={13} aria-hidden /> Forget</Button></li>))}</ul>)}
+      </Dialog>
     </div>
   );
 }

@@ -230,28 +230,31 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     assert len(m["speakers"]) == 2, [s["name"] for s in m["speakers"]]
     page.goto(base + "/meetings")
     page.get_by_role("button", name="Launch check", exact=False).first.click()
-    page.get_by_role("tab", name="Speakers", exact=False).click()
+    page.get_by_role("button", name="Speakers", exact=False).click()  # the speakers dialog
     page.get_by_label("Name for Speaker 01").fill("Priya")
     page.get_by_label("Name for Speaker 01").press("Enter")
     stack.wait(lambda: any(s["name"] == "Priya" for s in stack.http.get(f"/api/v1/meetings/{mid}").json()["speakers"]),
                5, "speaker renamed")
-    page.get_by_text("Priya").first.wait_for()
+    page.get_by_label("Name for Priya").wait_for()  # the dialog reloaded with the new name
+    page.keyboard.press("Escape")
     stack.wait(lambda: stack.http.get(f"/api/v1/meetings/{mid}").json()["summary_status"] == "READY", 30,
                "summarised on this PC")
-    page.get_by_role("tab", name="Summary", exact=True).click()
     page.get_by_text("Summary by this PC").wait_for()
-    # another summary format: only the format step reruns, the sections appear, action items stay
-    page.get_by_label("Format").select_option("standup")
+    # another summary format (Template menu): only the format step reruns, the sections appear, action items stay
+    page.get_by_role("button", name="PIP standard").click()
+    page.get_by_role("menuitem", name="Daily stand-up").click()
     page.get_by_text("Per person", exact=True).wait_for(timeout=30000)
     page.get_by_label("Search all meetings or ask a question").fill("Who is sending the Q3 budget?")
     page.get_by_role("button", name="Ask", exact=True).click()
     page.get_by_text("Answered by this PC").wait_for()
     page.screenshot(path=str(OUT / "1440x900/meeting_review.png"), full_page=True)
-    page.get_by_role("button", name="Transcribe again").click()  # the dialog opens with the speech models
+    page.get_by_role("button", name="Recording", exact=True).click()  # Recording menu -> Transcribe again
+    page.get_by_role("menuitem", name="Transcribe again", exact=False).click()
     page.get_by_label("Speech model").wait_for()
     page.get_by_role("button", name="Cancel").click()
     # Graph tab: the meeting, its summary and Priya are nodes; meeting -> transcript, summary, person -> back to the list
-    page.get_by_role("button", name="Graph", exact=True).click()
+    page.get_by_role("button", name="More").click()
+    page.get_by_role("menuitem", name="Show in graph").click()
     page.get_by_role("tab", name="Graph", selected=True).wait_for()
     page.get_by_label("Transcript", exact=True).get_by_text("pricing", exact=False).first.wait_for()
     page.get_by_role("button", name="Summary", exact=True).click()
@@ -260,7 +263,7 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_label("Find a meeting, person or topic").press("Enter")
     page.get_by_text("In 1 meeting").wait_for()
     page.screenshot(path=str(OUT / "1440x900/meeting_graph.png"))
-    page.get_by_role("button", name="Launch check", exact=False).first.click()
+    page.locator("#meetings-panel-graph").get_by_role("button", name="Launch check", exact=False).first.click()
     page.get_by_role("button", name="Open meeting").click()
     page.get_by_role("tab", name="List", selected=True).wait_for()
     md = stack.http.get(f"/api/v1/meetings/{mid}/export?format=md").text

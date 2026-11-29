@@ -1,7 +1,7 @@
 import { CheckCircle2, Cpu, KeyRound, Loader2, Mic, NotebookPen, RefreshCw, Volume2, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import type { GpuPack, MeetingSettings, Settings } from "../api/types";
 import { ModelChooser } from "./ModelChooser";
 import { Button } from "./ui/button";
@@ -117,6 +117,7 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
     return () => window.clearInterval(t);
   }, [s.stt_loading, onChange]);
   const linked = health?.link_state === "TETHERED";
+  const pip = usePip();
   return (
     <Card aria-label="Speech">
       <CardTitle><span className="inline-flex items-center gap-2"><Mic size={16} aria-hidden /> Voice</span></CardTitle>
@@ -156,14 +157,14 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
         <Button disabled={!s.tts_enabled || !text.trim()} onClick={() => {
           if (audio.current) { audio.current.src = api.sayWavUrl(text); void audio.current.play(); } }}>
           <Volume2 size={15} aria-hidden /> Play on this PC</Button>
-        <Button variant="primary" disabled={!s.tts_enabled || !linked || !text.trim()} onClick={async () => {
+        {pip.known && <Button variant="primary" disabled={!s.tts_enabled || !linked || !text.trim()} onClick={async () => {
           const r = await run(() => api.sayOnDevice(text));
           setNote(r?.played_on_device ? "Playing on PIP." : "PIP is not connected."); }}>
-          <Volume2 size={15} aria-hidden /> Play on PIP</Button>
+          <Volume2 size={15} aria-hidden /> Play on PIP</Button>}
       </div>
       {note && <p role="status" className="mt-2 text-sm text-muted">{note}</p>}
       <audio ref={audio} className="hidden" />
-      <p className="mt-3 text-xs text-muted">Alarms set to "Piper voice" speak their message on PIP after the chime.</p>
+      <p className="mt-3 text-xs text-muted">Alarms set to "Piper voice" speak their message{pip.known ? " on PIP" : ""} after the chime.</p>
     </Card>
   );
 }

@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import { FocusCard } from "../components/FocusCard";
 import { StepList } from "../components/StepList";
 import { Card, CardTitle, Empty, PageHeader } from "../components/ui/primitives";
@@ -9,6 +9,7 @@ import { fmtMs } from "../api/live";
 /** Focus owns the full timer and its controls (Today only shows a slim strip), the rescue preview and the step list. */
 export default function FocusView() {
   const { state } = useLive();
+  const pip = usePip();
   const [params] = useSearchParams();
   const step = state?.active_task?.steps.find((s) => s.id === state.active_step_id);
   const rem = Math.ceil((state?.timer.remaining_ms ?? 0) / 1000);
@@ -28,8 +29,8 @@ export default function FocusView() {
               <dt className="text-muted">Total preserved</dt><dd className="tabular font-semibold">{fmtMs((cur + nxt) * 1000)}</dd>
             </dl>
           ) : <Empty>No active step to rescue.</Empty>}
-          <p className="mt-4 text-xs text-muted">On PIP: hold BOOT for 1.2 s to cut the current step in half, or
-            double-click BOOT to park the task for later (its steps and time left are kept).</p>
+          {pip.known && <p className="mt-4 text-xs text-muted">On PIP: hold BOOT for 1.2 s to cut the current step in half, or
+            double-click BOOT to park the task for later (its steps and time left are kept).</p>}
         </Card>
       </div>
       {state?.active_task && (

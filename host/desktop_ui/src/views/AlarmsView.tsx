@@ -1,7 +1,7 @@
 import { BellRing, Pencil, Plus, Sparkles, Trash2, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import type { Alarm, Settings } from "../api/types";
 import { Button } from "../components/ui/button";
 import { Badge, Card, CardTitle, Empty, Input, Label, PageHeader, Select, Textarea } from "../components/ui/primitives";
@@ -27,6 +27,7 @@ function soundLabel(a: Alarm): string {
 
 export default function AlarmsView() {
   const { state, run, health } = useLive();
+  const pip = usePip();
   const [f, setF] = useState<Form>(EMPTY);
   const [note, setNote] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -54,7 +55,7 @@ export default function AlarmsView() {
   const ttsFallback = f.audio_mode !== "CHIME" && !health?.tts_mode.startsWith("Piper");
   return (
     <>
-      <PageHeader title="Alarms" subtitle={`Gentle alarms that also ring on PIP when it's offline · ${state?.timezone ?? ""}`} />
+      <PageHeader title="Alarms" subtitle={`${pip.known ? "Gentle alarms that also ring on PIP when it's offline" : "Gentle alarms on this PC"} · ${state?.timezone ?? ""}`} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Card aria-label="Alarm list">
           <CardTitle>Your alarms</CardTitle>

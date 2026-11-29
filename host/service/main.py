@@ -33,7 +33,7 @@ UI_DIST = paths.ui_dist()
 PHONE_DIR = paths.phone_dir()
 API_DESCRIPTION = """PIP's local API: meetings, transcripts, summaries, recording, tasks and the calendar on this PC.
 
-**Connect your own app.** Make a pairing code in PIP (Settings > Connected apps), then `POST /api/v1/pair` with it
+**Connect your own app.** Make a pairing code in PIP (Settings > Connections), then `POST /api/v1/pair` with it
 to get your app's key. Send the key as `Authorization: Bearer pip_...` on every call (WebSockets: `?key=`).
 From another device use `https://<this PC>:18424` (turn on *Reachable on my home network*). The guide with
 examples is docs/API.md in the PIP repository."""

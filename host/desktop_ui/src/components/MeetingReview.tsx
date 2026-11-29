@@ -1,5 +1,5 @@
-import { Archive, ArchiveRestore, Bot, ClipboardCopy, Cpu, Download, Keyboard, Loader2, Pencil, RefreshCw, Search, Sparkles, Trash2,
-  UserPlus, Waypoints } from "lucide-react";
+import { Archive, ArchiveRestore, Bot, Check, ClipboardCopy, Cpu, Download, FolderOpen, LayoutTemplate, Loader2, MoreHorizontal,
+  Pencil, RefreshCw, Search, Sparkles, Trash2, UserPlus, Users, Waypoints } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
@@ -13,17 +13,18 @@ import { SummaryHandoff } from "./SummaryHandoff";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Menu } from "./ui/menu";
-import { Badge, Card, Empty, Input, Label, Select, Textarea } from "./ui/primitives";
+import { Badge, Empty, Input, Label, Select, Textarea } from "./ui/primitives";
 
-/* One meeting, laid out for review: the recording on top (it stays in view), the transcript on the left (click a
-   time to listen, the line being played is highlighted and followed), and on the right the summary, action items,
-   speakers and notes. The divider between the two can be dragged. Keyboard: Space play/pause, J / L back / ahead
-   5 s, / search the transcript, N / Shift+N next / previous match. */
+/* One meeting, laid out like a document editor: the transcript on the left (its own toolbar, the recording, and a box
+   for context the AI should know), the summary on the right as a page (toolbar: Generate note, AI model, Template,
+   Copy, Export). The divider can be dragged. Keyboard: Space play/pause, J / L back / ahead 5 s, / search the
+   transcript, N / Shift+N next / previous match. */
 
 const SOURCE: Record<string, string> = { DEVICE: "recorded on PIP", IMPORT: "imported", PC: "recorded on this PC",
   PHONE: "recorded on a phone", APP: "recorded by an app" };
 const RATIO_KEY = "pip.review.ratio";
-type Side = "summary" | "actions" | "speakers" | "notes";
+type Engine = "local" | "kimi" | "other";
+const ENGINES: Record<Engine, string> = { local: "On this PC", kimi: "Kimi", other: "Another AI" };
 
 export function StatusBadge({ m }: { m: { status: string; progress: number } }) {
   if (m.status === "RECORDING") return <Badge tone="amber"><span className="h-2 w-2 animate-pulse rounded-full bg-[#c0392b]" />Recording</Badge>;
@@ -31,6 +32,10 @@ export function StatusBadge({ m }: { m: { status: string; progress: number } }) 
   if (m.status === "QUEUED") return <Badge>Waiting to transcribe</Badge>;
   if (m.status === "FAILED") return <Badge className="border-[#e7c2b8] bg-[#fbeee9] text-[#8a3b2e]">Failed</Badge>;
   return <Badge tone="sage">Ready</Badge>;
+}
+
+function ToolButton({ children, ...p }: React.ComponentProps<typeof Button>) {
+  return <Button size="sm" variant="outline" {...p}>{children}</Button>;
 }
 
 function SpeakerRow({ m, sp, others, reload }: { m: MeetingDetail; sp: Speaker; others: Speaker[]; reload: () => void }) {
@@ -86,13 +91,13 @@ function SegmentRow({ m, seg, speakers, playing, hit, onSeek, reload }: {
     }
   };
   return (
-    <li data-start={seg.start_s} className={cn("group grid grid-cols-[48px_minmax(0,1fr)] items-start gap-x-2 rounded-lg px-2 py-1.5 [content-visibility:auto] [contain-intrinsic-size:auto_52px]",
+    <li className={cn("group grid grid-cols-[46px_minmax(0,1fr)] items-start gap-x-2 rounded-lg px-2 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_60px]",
       playing ? "bg-amber-soft/70" : hit ? "bg-[#fff4c2]" : "hover:bg-paper-2/60")} data-testid="segment">
-      <button className="tabular pt-0.5 text-left text-xs font-semibold text-muted hover:text-ink" onClick={() => onSeek(seg.start_s)}
-        aria-label={`Play from ${clock(seg.start_s)}`}>{clock(seg.start_s)}</button>
+      <button className="tabular pt-1 text-left text-[11px] text-muted hover:text-ink" onClick={() => onSeek(seg.start_s)}
+        aria-label={`Play from ${clock(seg.start_s)}`}>[{clock(seg.start_s)}]</button>
       <div className="min-w-0">
         <select aria-label="Speaker of this line" value={seg.speaker_key}
-          className="-ml-1 h-6 max-w-full rounded-md border border-transparent bg-transparent px-1 text-[13px] font-bold hover:border-line focus:border-amber"
+          className="-ml-1 h-6 max-w-full rounded-md border border-transparent bg-transparent px-1 text-xs font-bold hover:border-line focus:border-amber"
           style={{ color: speakerColor(seg.speaker_key) }} onChange={async (e) => {
             await run(() => api.patchSegment(m.id, seg.id, { speaker_key: e.target.value }));
             reload();
@@ -103,7 +108,7 @@ function SegmentRow({ m, seg, speakers, playing, hit, onSeek, reload }: {
           <Textarea autoFocus value={text} className="min-h-16" onChange={(e) => setText(e.target.value)} onBlur={() => void save()}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void save(); } if (e.key === "Escape") { setText(seg.text); setEdit(false); } }} />
         ) : (
-          <p className="flex gap-1 text-sm leading-relaxed">
+          <p className="flex gap-1 text-[15px] leading-relaxed">
             <span className="flex-1">{seg.text}</span>
             <button className="h-6 shrink-0 rounded p-1 text-muted opacity-0 hover:text-ink group-hover:opacity-100 focus:opacity-100"
               aria-label="Edit this line" onClick={() => setEdit(true)}><Pencil size={13} /></button>
@@ -153,35 +158,90 @@ function RetranscribeDialog({ m, open, onOpenChange, onDone }: { m: MeetingDetai
   );
 }
 
-function SummaryBody({ m, seek }: { m: MeetingDetail; seek: (t: number) => void }) {
-  const s = m.summary;
-  if (!s) return null;
-  const stamp = (k: string) => {
-    const at = k.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?/);
-    if (!at) return <span>{k}</span>;
-    const parts = at[1].split(":").map(Number);
-    const sec = parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1];
-    return <><button className="tabular mr-1.5 shrink-0 text-xs font-semibold text-muted hover:text-ink" onClick={() => seek(sec)}>{at[1]}</button>
-      <span>{k.slice(at[0].length).replace(/^[\s:\-–]+/, "")}</span></>;
-  };
+function SpeakersDialog({ m, open, onOpenChange, reload }: { m: MeetingDetail; open: boolean; onOpenChange: (o: boolean) => void; reload: () => void }) {
+  const { run } = useLive();
+  const [count, setCount] = useState("auto");
+  const [busy, setBusy] = useState(false);
   return (
-    <div className="space-y-4 text-sm">
-      {s.outcome && <p className="rounded-xl bg-paper-2 px-3 py-2 leading-relaxed"><b>Outcome: </b>{s.outcome}</p>}
-      <p className="leading-relaxed">{s.summary}</p>
+    <Dialog open={open} onOpenChange={onOpenChange} title="Speakers"
+      description="Name a speaker once and PIP recognises that voice in later meetings. Wrong line? Change its speaker in the transcript.">
+      <ul className="max-h-[50vh] space-y-2 overflow-y-auto">{m.speakers.map((sp) => <SpeakerRow key={`${sp.key}:${sp.name}`} m={m} sp={sp} reload={reload}
+        others={m.speakers.filter((o) => o.key !== sp.key)} />)}</ul>
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <Button size="sm" variant="ghost" onClick={async () => { await run(() => api.addSpeaker(m.id)); reload(); }}><UserPlus size={14} aria-hidden /> Add a speaker</Button>
+        <Label htmlFor="spk-count" className="mb-0 ml-auto normal-case">People</Label>
+        <Select id="spk-count" value={count} onChange={(e) => setCount(e.target.value)} className="h-8 w-24 py-0">
+          <option value="auto">Auto</option>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
+        </Select>
+        <Button size="sm" disabled={busy} title="Re-run speaker detection (keeps the words)" onClick={async () => {
+          setBusy(true);
+          await run(() => api.rediarize(m.id, count === "auto" ? null : Number(count)));
+          setBusy(false);
+          reload();
+        }}>{busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />} Detect again</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function stamp(k: string, seek: (t: number) => void) {
+  const at = k.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?/);
+  if (!at) return <span>{k}</span>;
+  const p = at[1].split(":").map(Number);
+  const sec = p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1];
+  return <><button className="tabular mr-1.5 text-xs text-muted hover:text-ink" onClick={() => seek(sec)}>[{at[1]}]</button>
+    <span>{k.slice(at[0].length).replace(/^[\s:\-–]+/, "")}</span></>;
+}
+
+function H({ children }: { children: string }) {
+  return <h3 className="mb-1.5 mt-5 text-base font-bold">{children}</h3>;
+}
+
+/** The summary as a page: Summary, sections of the chosen format (or key points), decisions, action items. */
+function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) => void; reload: () => void }) {
+  const s = m.summary;
+  const [triage, setTriage] = useState(false);
+  if (!s) return null;
+  const toSec = (at?: string | null) => { const x = at?.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/); return x ? Number(x[1] ?? 0) * 3600 + Number(x[2]) * 60 + Number(x[3]) : null; };
+  return (
+    <article className="text-[15px] leading-relaxed">
+      <p><b>Summary</b> {s.summary}</p>
+      {s.outcome && <p className="mt-2 rounded-lg bg-paper-2 px-3 py-2 text-sm"><b>Outcome:</b> {s.outcome}</p>}
       {s.sections?.length ? s.sections.map((sec) => (
-        <div key={sec.title}><Label>{sec.title}</Label>
-          {Array.isArray(sec.content)
-            ? (sec.content.length ? <ul className="list-disc space-y-1 pl-5">{sec.content.map((x, i) => <li key={i}>{stamp(x)}</li>)}</ul>
-              : <p className="text-muted">Nothing for this one.</p>)
-            : <p className="leading-relaxed">{sec.content}</p>}
-        </div>)) : (s.key_points?.length ?? 0) > 0 && (
-        <div><Label>Key points</Label>
-          <ul className="space-y-1">{s.key_points?.map((k, i) => <li key={i} className="flex">{stamp(k)}</li>)}</ul></div>)}
-      {s.decisions.length > 0 && (<div><Label>Decisions</Label>
-        <ul className="list-disc space-y-0.5 pl-5">{s.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul></div>)}
-      {(s.topics?.length ?? 0) > 0 && <div className="flex flex-wrap gap-1.5">{s.topics?.map((t) => <Badge key={t}>{t}</Badge>)}</div>}
-      {s.template_error && <p className="text-xs text-[#8a3b2e]">The "{s.template_name}" format failed, so the standard one is shown: {s.template_error}</p>}
-    </div>
+        <section key={sec.title}><H>{sec.title}</H>
+          {Array.isArray(sec.content) ? (sec.content.length ? <ul className="list-disc space-y-1 pl-5">{sec.content.map((x, i) => <li key={i}>{stamp(x, seek)}</li>)}</ul>
+            : <p className="text-muted">Nothing for this one.</p>) : <p>{sec.content}</p>}
+        </section>)) : (s.key_points?.length ?? 0) > 0 && <section><H>Key points</H>
+          <ul className="list-disc space-y-1 pl-5">{s.key_points?.map((k, i) => <li key={i}>{stamp(k, seek)}</li>)}</ul></section>}
+      <H>Key decisions</H>
+      {s.decisions.length ? <ul className="list-disc space-y-0.5 pl-5">{s.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul> : <p className="text-muted">None recorded.</p>}
+      <div className="mt-5 flex items-center gap-2"><h3 className="text-base font-bold">Action items</h3>
+        {s.action_items.length > 0 && <Button size="sm" variant={triage ? "primary" : "ghost"} className="ml-auto" onClick={() => setTriage((t) => !t)}>
+          {triage ? "Done planning" : "Plan these…"}</Button>}</div>
+      {s.action_items.length === 0 ? <p className="text-muted">None.</p> : triage
+        ? <div className="mt-2"><ActionItems key={JSON.stringify(s.action_items.map((a) => [a.status, a.due_date, a.due_time]))} m={m} onSeek={seek} reload={reload} /></div>
+        : <div className="mt-2 overflow-x-auto rounded-xl border border-line">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-paper-2/60 text-xs uppercase tracking-wide text-muted"><tr>
+              <th className="px-3 py-2 font-semibold">Owner</th><th className="px-3 py-2 font-semibold">Task</th>
+              <th className="px-3 py-2 font-semibold">Due</th><th className="px-3 py-2 font-semibold">Said at</th></tr></thead>
+            <tbody>{s.action_items.map((a, i) => {
+              const t = toSec(a.said_at);
+              return (
+                <tr key={i} className="border-t border-line align-top">
+                  <td className="px-3 py-2 font-semibold">{a.owner ?? "—"}{a.mine && <Badge tone="sage" className="ml-1">you</Badge>}</td>
+                  <td className="px-3 py-2">{a.task}{a.status && a.status !== "new" && <Badge className="ml-1">{a.status === "dismissed" ? "not for me" : a.status}</Badge>}</td>
+                  <td className="px-3 py-2 text-muted">{a.due_date ?? a.due ?? "—"}</td>
+                  <td className="px-3 py-2">{t !== null ? <button className="tabular text-xs text-muted hover:text-ink" onClick={() => seek(t)}>[{a.said_at}]</button> : "—"}</td>
+                </tr>);
+            })}</tbody>
+          </table></div>}
+      {(s.topics?.length ?? 0) > 0 && <div className="mt-5 flex flex-wrap gap-1.5">{s.topics?.map((t) => <Badge key={t}>{t}</Badge>)}</div>}
+      {s.template_error && <p className="mt-3 text-xs text-[#8a3b2e]">The "{s.template_name}" format failed, so the standard one is shown: {s.template_error}</p>}
+      <p className="mt-5 text-xs text-muted">Summary by {m.summary_engine?.startsWith("local/") ? `this PC (${m.summary_engine.slice(6)})`
+        : m.summary_engine?.startsWith("upload") ? "another AI (uploaded)" : m.summary_engine ?? "AI"}
+        {m.vault_note && <> · in Obsidian: <span className="break-all">{m.vault_note}</span></>}</p>
+    </article>
   );
 }
 
@@ -197,16 +257,13 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   const [now, setNow] = useState(0);
   const [follow, setFollow] = useState(true);
   const [rate, setRate] = useState(1);
-  const [count, setCount] = useState("auto");
   const [busy, setBusy] = useState<string | null>(null);
-  const [side, setSide] = useState<Side>("summary");
-  const [narrowTab, setNarrowTab] = useState<"transcript" | "side">("transcript");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [handoff, setHandoff] = useState(false);
-  const [redo, setRedo] = useState(false);
+  const [engine, setEngine] = useState<Engine>("local");
+  const [pane, setPane] = useState<"transcript" | "summary">("transcript");
+  const [dlg, setDlg] = useState<"" | "delete" | "handoff" | "redo" | "speakers">("");
   const [templates, setTemplates] = useState<SummaryTemplate[]>([]);
   const [copied, setCopied] = useState("");
-  const [ratio, setRatio] = useState(() => Number(localStorage.getItem(RATIO_KEY)) || 0.55);
+  const [ratio, setRatio] = useState(() => Number(localStorage.getItem(RATIO_KEY)) || 0.42);
   const audio = useRef<HTMLAudioElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const split = useRef<HTMLDivElement>(null);
@@ -228,29 +285,24 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
     if (!q || !data) return [] as number[];
     return data.segments.map((s, i) => (s.text.toLowerCase().includes(q) || names[s.speaker_key]?.includes(q) ? i : -1)).filter((i) => i >= 0);
   }, [data, query, names]);
-
   const seek = useCallback((t: number) => {
     if (!audio.current) return;
     audio.current.currentTime = t;
     void audio.current.play();
   }, []);
-  const scrollTo = useCallback((i: number) => {
-    list.current?.children[i]?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, []);
+  const scrollTo = useCallback((i: number) => { list.current?.children[i]?.scrollIntoView({ block: "center", behavior: "smooth" }); }, []);
   useEffect(() => { if (matches.length) scrollTo(matches[0]); }, [matches, scrollTo]);
-  useEffect(() => { // a search hit from the list opens here at its time
+  useEffect(() => {
     if (!jumpTo || !data) return;
     const i = data.segments.findIndex((s) => s.end_s > jumpTo.t);
     if (i >= 0) { scrollTo(i); if (audio.current) audio.current.currentTime = data.segments[i].start_s; }
   }, [jumpTo, data, scrollTo]);
-
   const playingIdx = useMemo(() => (data?.segments ?? []).findIndex((s) => now > 0 && now >= s.start_s && now < s.end_s), [data, now]);
-  useEffect(() => { // follow along, unless the user scrolled the transcript in the last 4 s
+  useEffect(() => {
     if (!follow || playingIdx < 0 || Date.now() - lastScroll.current < 4000) return;
     list.current?.children[playingIdx]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [playingIdx, follow]);
-
-  useEffect(() => { // keyboard shortcuts while no field has the focus
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -270,7 +322,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
     return () => window.removeEventListener("keydown", key, true);
   }, [matches, matchAt, scrollTo]);
 
-  if (!data) return <Card><Empty>Loading…</Empty></Card>;
+  if (!data) return <div className="p-6"><Empty>Loading…</Empty></div>;
   const m: MeetingDetail = liveProgress ? { ...data, status: "TRANSCRIBING", progress: meetingEvt.progress ?? data.progress } : data;
   const act = async (k: string, fn: () => Promise<unknown>) => { setBusy(k); await run(fn); setBusy(null); reload(); };
   const ready = m.status === "READY";
@@ -278,16 +330,15 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   const part = meetingEvt.id === id && meetingEvt.summary_parts ? { part: meetingEvt.summary_part ?? 0, parts: meetingEvt.summary_parts } : null;
   const copy = async (what: string, text: string) => { if (await copyText(text)) { setCopied(what); window.setTimeout(() => setCopied(""), 1800); } };
   const tpl = m.summary?.template ?? m.summary_template ?? "pip";
-  const openActions = (m.summary?.action_items ?? []).filter((a) => (a.status ?? "new") === "new" && !a.done).length;
-
+  const generate = () => {
+    if (engine === "other") { setDlg("handoff"); return; }
+    void act(engine, () => api.summarizeMeeting(m.id, engine));
+  };
   const drag = (e: React.PointerEvent) => {
     const el = split.current;
     if (!el) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      setRatio(Math.min(0.7, Math.max(0.35, (ev.clientX - r.left) / r.width)));
-    };
+    const move = (ev: PointerEvent) => { const r = el.getBoundingClientRect(); setRatio(Math.min(0.62, Math.max(0.3, (ev.clientX - r.left) / r.width))); };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -296,183 +347,141 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
+  const paneH = "h-[calc(100vh-210px)] min-h-[420px]";
 
   const transcriptPane = (
-    <Card aria-label="Transcript" className="flex min-h-0 flex-col p-3">
-      <div className="mb-2 flex items-center gap-2">
-        <h2 className="text-[15px] font-bold tracking-tight">Transcript</h2>
-        <div className="relative ml-auto w-56">
-          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-          <Input ref={search} aria-label="Search the transcript" placeholder="Search words or a speaker  ( / )" value={query}
-            onChange={(e) => { setQuery(e.target.value); setMatchAt(0); }} className="h-8 pl-8"
+    <section aria-label="Transcript" className={cn("flex min-w-0 flex-col", paneH)}>
+      <div className="flex flex-wrap items-center justify-center gap-1.5 border-b border-line pb-2">
+        <Menu label={<><ClipboardCopy size={13} aria-hidden /> {copied === "transcript" ? "Copied" : "Copy"}</>} items={[
+          { label: "Transcript", hint: "With times and speaker names", disabled: !ready, onSelect: () => void copy("transcript", transcriptText(m)) }]} />
+        <Menu label={<><FolderOpen size={13} aria-hidden /> Recording</>} items={[
+          { label: "Show in folder", hint: "Open the folder with the audio file", onSelect: () => void run(() => api.openFolder(m.id)) },
+          { label: "Download audio (WAV)", href: api.meetingAudioUrl(m.id, true), download: true },
+          { label: "Transcribe again…", hint: "Another speech model or language", disabled: !["READY", "FAILED"].includes(m.status), onSelect: () => setDlg("redo") }]} />
+        <ToolButton onClick={() => setDlg("speakers")} disabled={!ready}><Users size={13} aria-hidden /> Speakers ({m.speakers.length})</ToolButton>
+        <div className="relative ml-auto w-44">
+          <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+          <Input ref={search} aria-label="Search the transcript" placeholder="Search  ( / )" value={query} className="h-8 pl-7 text-xs"
+            onChange={(e) => { setQuery(e.target.value); setMatchAt(0); }}
             onKeyDown={(e) => { if (e.key === "Enter" && matches.length) { const n = (matchAt + (e.shiftKey ? matches.length - 1 : 1)) % matches.length; setMatchAt(n); scrollTo(matches[n]); } }} />
         </div>
         {query.trim() && <span className="tabular text-xs text-muted" role="status">{matches.length ? `${matchAt + 1}/${matches.length}` : "0"}</span>}
       </div>
-      {m.segments.length === 0 ? <Empty>No speech was found in this recording.</Empty> : (
-        <ol ref={list} onWheel={() => { lastScroll.current = Date.now(); }} onTouchMove={() => { lastScroll.current = Date.now(); }}
-          className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1" style={{ maxHeight: "calc(100vh - 260px)" }}>
-          {m.segments.map((s, i) => <SegmentRow key={`${s.id}:${s.text}`} m={m} seg={s} speakers={m.speakers} reload={reload} onSeek={seek}
-            playing={i === playingIdx} hit={matches[matchAt] === i} />)}
-        </ol>
-      )}
-    </Card>
+      {m.status !== "RECORDING" && (
+        <div className="flex items-center gap-2 border-b border-line py-2">
+          <audio ref={audio} controls preload="metadata" className="h-8 min-w-0 flex-1" src={api.meetingAudioUrl(m.id)}
+            onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} aria-label="Meeting recording" />
+          <Select aria-label="Playback speed" value={rate} onChange={(e) => setRate(Number(e.target.value))} className="h-8 w-16 py-0 text-xs">
+            {[0.75, 1, 1.25, 1.5, 2].map((r) => <option key={r} value={r}>{r}×</option>)}
+          </Select>
+          <label className="flex items-center gap-1 text-xs text-muted" title="Scroll the transcript with the audio">
+            <input type="checkbox" aria-label="Follow along" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow</label>
+        </div>)}
+      {!ready ? <div className="flex-1 p-4 text-sm text-muted">{m.status === "TRANSCRIBING" ? "Transcribing… the transcript appears here when it's done."
+        : m.status === "RECORDING" ? "Recording… the transcript appears here after the meeting." : m.status === "FAILED" ? m.error : "Waiting to transcribe…"}</div>
+        : m.segments.length === 0 ? <div className="flex-1 p-4"><Empty>No speech was found in this recording.</Empty></div> : (
+          <ol ref={list} onWheel={() => { lastScroll.current = Date.now(); }} onTouchMove={() => { lastScroll.current = Date.now(); }}
+            className="min-h-0 flex-1 space-y-0.5 overflow-y-auto py-2 pr-1">
+            {m.segments.map((s, i) => <SegmentRow key={`${s.id}:${s.text}`} m={m} seg={s} speakers={m.speakers} reload={reload} onSeek={seek}
+              playing={i === playingIdx} hit={matches[matchAt] === i} />)}
+          </ol>)}
+      <div className="border-t border-line pt-2">
+        <Textarea aria-label="Context for the AI summary" value={notes} className="min-h-16 resize-none text-sm"
+          placeholder="Add context for the AI summary: who was there, what the meeting was for… (also kept as your notes)"
+          onChange={(e) => setNotes(e.target.value)}
+          onBlur={() => { if (notes !== (m.notes ?? "")) void act("notes", () => api.patchMeeting(m.id, { notes })); }} />
+      </div>
+    </section>
   );
 
-  const sidePane = (
-    <Card aria-label="Summary and details" className="min-h-0 p-3">
-      <div role="tablist" aria-label="Meeting details" className="mb-3 flex flex-wrap gap-1">
-        {([["summary", "Summary"], ["actions", `Action items${openActions ? ` (${openActions})` : ""}`], ["speakers", `Speakers (${m.speakers.length})`],
-          ["notes", "Notes"]] as const).map(([k, label]) => (
-          <button key={k} role="tab" type="button" aria-selected={side === k} onClick={() => setSide(k)}
-            className={cn("rounded-full px-3 py-1 text-sm font-semibold", side === k ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
+  const summaryPane = (
+    <section aria-label="Summary" className={cn("flex min-w-0 flex-col", paneH)}>
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line pb-2">
+        <Button size="sm" variant="primary" disabled={!ready || busy !== null || summarizing} onClick={generate}>
+          {busy === "local" || busy === "kimi" ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
+          {m.summary ? "Generate again" : "Generate note"}</Button>
+        <Menu label={<>{engine === "local" ? <Cpu size={13} aria-hidden /> : <Bot size={13} aria-hidden />} {ENGINES[engine]}</>} items={[
+          { label: <span className="flex items-center gap-1.5">{engine === "local" && <Check size={12} />}On this PC</span>, hint: "Free and private (default)", onSelect: () => setEngine("local") },
+          { label: <span className="flex items-center gap-1.5">{engine === "kimi" && <Check size={12} />}Kimi</span>, hint: "Uses your AI budget", onSelect: () => setEngine("kimi") },
+          { label: <span className="flex items-center gap-1.5">{engine === "other" && <Check size={12} />}Another AI</span>, hint: "Give it the transcript, paste its summary", onSelect: () => setEngine("other") }]} />
+        <Menu label={<><LayoutTemplate size={13} aria-hidden /> {templates.find((t) => t.id === tpl)?.name ?? "Template"}</>} items={templates.map((t) => ({
+          label: <span className="flex items-center gap-1.5">{t.id === tpl && <Check size={12} />}{t.name}</span>, hint: t.description,
+          disabled: busy !== null || summarizing,
+          onSelect: () => void act("format", () => m.summary ? api.setMeetingTemplate(m.id, t.id) : api.setMeetingTemplate(m.id, t.id)) }))} />
+        <div className="ml-auto flex gap-1.5">
+          <Menu align="right" label={<><ClipboardCopy size={13} aria-hidden /> {copied && copied !== "transcript" ? "Copied" : "Copy"}</>} items={[
+            { label: "Summary", hint: "Everything on this page", disabled: !m.summary, onSelect: () => void copy("summary", summaryText(m)) },
+            { label: "Action items", hint: "As a checklist", disabled: !m.summary?.action_items.length, onSelect: () => void copy("actions", actionsText(m)) }]} />
+          <Menu align="right" label={<><Download size={13} aria-hidden /> Export</>} items={ready ? ([["md", "Markdown", "Obsidian-ready note"], ["txt", "Text", "Summary + transcript"],
+            ["srt", "Subtitles (SRT)", "For a video"], ["json", "JSON", "Everything, for other programs"]] as const).map(([f, label, hint]) => ({ label, hint, href: api.meetingExportUrl(m.id, f), download: true })) : []} />
+        </div>
       </div>
-      <div className="overflow-y-auto pr-1" style={{ maxHeight: "calc(100vh - 260px)" }}>
-        {side === "summary" && (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-44 flex-1"><Label htmlFor="mt-format">Format</Label>
-                <Select id="mt-format" value={tpl} disabled={busy !== null || summarizing}
-                  onChange={(e) => void act("format", () => api.setMeetingTemplate(m.id, e.target.value))}>
-                  {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </Select></div>
-              <Menu label={<><RefreshCw size={13} aria-hidden /> Make again</>} align="right" items={[
-                { label: <span className="flex items-center gap-1.5"><Cpu size={13} /> On this PC</span>, hint: "Free and private",
-                  disabled: busy !== null || summarizing, onSelect: () => void act("sum", () => api.summarizeMeeting(m.id, "local")) },
-                { label: <span className="flex items-center gap-1.5"><Sparkles size={13} /> With Kimi</span>, hint: "Uses your AI budget",
-                  disabled: busy !== null || summarizing, onSelect: () => void act("kimi", () => api.summarizeMeeting(m.id, "kimi")) },
-                { label: <span className="flex items-center gap-1.5"><Bot size={13} /> With another AI</span>, hint: "Give it the transcript, upload its summary",
-                  onSelect: () => setHandoff(true) }]} />
-            </div>
-            {summarizing && <p role="status" className="flex items-center gap-2 text-sm text-muted">
-              <Loader2 size={14} className="animate-spin" aria-hidden />
-              {m.summary_status === "QUEUED" ? "Waiting its turn (transcriptions and voice commands go first)…"
-                : part ? `Summarising on this PC — step ${Math.min(part.part + 1, part.parts)} of ${part.parts}…` : "Summarising…"}</p>}
-            {busy === "kimi" && <p role="status" className="text-sm text-muted">Asking Kimi…</p>}
-            {m.summary_status === "FAILED" && m.summary_error && <p className="text-sm text-[#8a3b2e]">Summary failed: {m.summary_error}</p>}
-            {m.summary ? <SummaryBody m={m} seek={seek} /> : !summarizing && <Empty>No summary yet. Summaries are made on this PC after each
-              transcription (Settings › Meetings). Use <b>Make again</b> to make one now.</Empty>}
-            {m.summary && <p className="text-xs text-muted">Summary by {m.summary_engine?.startsWith("local/") ? `this PC (${m.summary_engine.slice(6)})`
-              : m.summary_engine?.startsWith("upload") ? "another AI (uploaded)" : m.summary_engine ?? "AI"}
-              {m.vault_note && <> · in Obsidian: <span className="break-all">{m.vault_note}</span></>}</p>}
-          </div>
-        )}
-        {side === "actions" && (m.summary?.action_items.length ? <ActionItems key={JSON.stringify(m.summary.action_items.map((a) => [a.status, a.due_date, a.due_time]))}
-          m={m} onSeek={seek} reload={reload} /> : <Empty>No action items in this meeting{m.summary ? "" : " yet"}.</Empty>)}
-        {side === "speakers" && (
-          <div>
-            <p className="mb-3 text-xs text-muted">Name a speaker once and PIP recognises that voice in later meetings. Wrong line? Change its speaker in the transcript.</p>
-            <ul className="space-y-2">{m.speakers.map((sp) => <SpeakerRow key={`${sp.key}:${sp.name}`} m={m} sp={sp} reload={reload}
-              others={m.speakers.filter((o) => o.key !== sp.key)} />)}</ul>
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              <Button size="sm" variant="ghost" onClick={() => void act("add", () => api.addSpeaker(m.id))}><UserPlus size={14} aria-hidden /> Add a speaker</Button>
-              <Label htmlFor="spk-count" className="mb-0 ml-auto normal-case">People</Label>
-              <Select id="spk-count" value={count} onChange={(e) => setCount(e.target.value)} className="h-8 w-24 py-0">
-                <option value="auto">Auto</option>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
-              </Select>
-              <Button size="sm" disabled={busy !== null} title="Re-run speaker detection (keeps the words)"
-                onClick={() => void act("redo", () => api.rediarize(m.id, count === "auto" ? null : Number(count)))}>
-                {busy === "redo" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />} Detect again</Button>
-            </div>
-          </div>
-        )}
-        {side === "notes" && (
-          <div><Label htmlFor="mt-notes">Your notes</Label>
-            <Textarea id="mt-notes" value={notes} className="min-h-48" placeholder="Anything to remember about this meeting…"
-              onChange={(e) => setNotes(e.target.value)}
-              onBlur={() => { if (notes !== (m.notes ?? "")) void act("notes", () => api.patchMeeting(m.id, { notes })); }} />
-            <p className="mt-1 text-xs text-muted">Saved when you click elsewhere. Included in exports and the Obsidian note.</p></div>
-        )}
+      <div className="min-h-0 flex-1 overflow-y-auto px-1 py-4">
+        {summarizing && <p role="status" className="mb-3 flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden />
+          {m.summary_status === "QUEUED" ? "Waiting its turn (transcriptions and voice commands go first)…"
+            : part ? `Writing the note on this PC — step ${Math.min(part.part + 1, part.parts)} of ${part.parts}…` : "Writing the note…"}</p>}
+        {busy === "kimi" && <p role="status" className="mb-3 text-sm text-muted">Asking Kimi…</p>}
+        {m.summary_status === "FAILED" && m.summary_error && <p className="mb-3 text-sm text-[#8a3b2e]">The note couldn't be made: {m.summary_error}</p>}
+        {m.summary ? <SummaryDoc m={m} seek={seek} reload={reload} /> : !summarizing && <Empty>{ready
+          ? "No note yet. Press Generate note - it's written on this PC (pick another AI in the menu next to it)."
+          : "The note is written after the transcript is ready."}</Empty>}
       </div>
-    </Card>
+    </section>
   );
 
   return (
-    <div className="min-w-0 space-y-3">
-      <Card aria-label="Meeting" className="p-4">
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <Input aria-label="Meeting title" value={title} className="h-auto border-transparent bg-transparent px-1 py-0.5 text-xl font-extrabold tracking-tight hover:border-line"
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => { if (title.trim() && title !== m.title) void act("title", () => api.patchMeeting(m.id, { title: title.trim() })); }} />
-            <p className="mt-0.5 px-1 text-sm text-muted">{when(m)} · <span className="tabular">{clock(m.duration_s)}</span> · {SOURCE[m.source] ?? m.source}
-              {m.gaps_s > 0 && ` · ${Math.round(m.gaps_s)} s lost to link drops`}</p>
-          </div>
-          {m.archived ? <Badge>Archived</Badge> : null}
-          <StatusBadge m={m} />
+    <div className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <Input aria-label="Meeting title" value={title} className="h-auto border-transparent bg-transparent px-1 py-0.5 text-xl font-extrabold tracking-tight hover:border-line"
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => { if (title.trim() && title !== m.title) void act("title", () => api.patchMeeting(m.id, { title: title.trim() })); }} />
+          <p className="px-1 text-sm text-muted">{when(m)} · <span className="tabular">{clock(m.duration_s)}</span> · {SOURCE[m.source] ?? m.source}
+            {m.gaps_s > 0 && ` · ${Math.round(m.gaps_s)} s lost to link drops`}</p>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Menu label={<><ClipboardCopy size={13} aria-hidden /> {copied ? `Copied ${copied}` : "Copy"}</>} items={[
-            { label: "Summary", hint: "Outcome, summary, decisions, action items", disabled: !m.summary, onSelect: () => void copy("summary", summaryText(m)) },
-            { label: "Transcript", hint: "With times and speaker names", disabled: !ready, onSelect: () => void copy("transcript", transcriptText(m)) },
-            { label: "Action items", hint: "As a checklist", disabled: !m.summary?.action_items.length, onSelect: () => void copy("action items", actionsText(m)) }]} />
-          <Menu label={<><Download size={13} aria-hidden /> Export</>} items={[
-            ...(ready ? ([["md", "Markdown", "Obsidian-ready note"], ["txt", "Text", "Summary + transcript"], ["srt", "Subtitles (SRT)", "For a video"],
-              ["json", "JSON", "Everything, for other programs"]] as const).map(([f, label, hint]) => ({ label, hint, href: api.meetingExportUrl(m.id, f), download: true })) : []),
-            ...(m.status !== "RECORDING" ? [{ label: "Audio (WAV)", hint: "The recording", href: api.meetingAudioUrl(m.id, true), download: true }] : [])]} />
-          <Button size="sm" disabled={!["READY", "FAILED"].includes(m.status)} onClick={() => setRedo(true)}
-            title="Transcribe again, e.g. with a bigger model or another language"><RefreshCw size={13} aria-hidden /> Transcribe again</Button>
-          <Button size="sm" variant="ghost" onClick={onShowInGraph} title="See who and what this meeting connects to"><Waypoints size={14} aria-hidden /> Graph</Button>
-          <div className="ml-auto flex gap-2">
-            <Button size="sm" disabled={m.status === "RECORDING"}
-              title={m.archived ? "Bring it back into search, questions and the calendar" : "Keep it, but leave it out of search, questions, action lists and the calendar"}
-              onClick={() => void act("archive", () => api.archiveMeeting(m.id, !m.archived))}>
-              {m.archived ? <><ArchiveRestore size={14} aria-hidden /> Restore</> : <><Archive size={14} aria-hidden /> Archive</>}</Button>
-            <Button size="sm" variant="danger" disabled={m.status === "RECORDING"} onClick={() => setConfirmDelete(true)}><Trash2 size={14} aria-hidden /> Delete</Button>
-          </div>
+        {m.archived ? <Badge>Archived</Badge> : null}
+        <StatusBadge m={m} />
+        <Menu align="right" label={<><MoreHorizontal size={14} aria-hidden /><span className="sr-only">More</span></>} items={[
+          { label: <span className="flex items-center gap-1.5"><Waypoints size={13} /> Show in graph</span>, onSelect: onShowInGraph },
+          { label: <span className="flex items-center gap-1.5">{m.archived ? <ArchiveRestore size={13} /> : <Archive size={13} />} {m.archived ? "Restore" : "Archive"}</span>,
+            hint: m.archived ? "Back into search and the calendar" : "Keep it, but out of search and the calendar", disabled: m.status === "RECORDING",
+            onSelect: () => void act("archive", () => api.archiveMeeting(m.id, !m.archived)) },
+          { label: <span className="flex items-center gap-1.5 text-[#8a3b2e]"><Trash2 size={13} /> Delete</span>, disabled: m.status === "RECORDING", onSelect: () => setDlg("delete") }]} />
+      </div>
+      {m.status === "TRANSCRIBING" && (
+        <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-label="Transcription progress"
+          aria-valuenow={Math.round(m.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-amber transition-[width] duration-700" style={{ width: `${m.progress * 100}%` }} /></div>)}
+      {m.status === "FAILED" && <p className="mb-3 flex items-center gap-3 text-sm text-[#8a3b2e]">{m.error}
+        <Button size="sm" onClick={() => void act("retry", () => api.retryMeeting(m.id))}>Try again</Button></p>}
+
+      <div className="mb-2 flex gap-1 lg:hidden" role="tablist" aria-label="Review">
+        {([["transcript", "Transcript"], ["summary", "Note"]] as const).map(([k, label]) => (
+          <button key={k} role="tab" type="button" aria-selected={pane === k} onClick={() => setPane(k)}
+            className={cn("rounded-full px-3 py-1 text-sm font-semibold", pane === k ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
+      </div>
+      <div ref={split} className="flex min-h-0 rounded-2xl border border-line bg-white/80 p-3 lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
+        <div className={cn("min-w-0 flex-1 lg:block lg:w-[var(--tw)] lg:flex-none", pane === "transcript" ? "block" : "hidden")}>{transcriptPane}</div>
+        <div role="separator" aria-orientation="vertical" aria-label="Resize transcript and note" tabIndex={0}
+          aria-valuenow={Math.round(ratio * 100)} aria-valuemin={30} aria-valuemax={62} onPointerDown={drag}
+          onKeyDown={(e) => {
+            const d = e.key === "ArrowLeft" ? -0.04 : e.key === "ArrowRight" ? 0.04 : 0;
+            if (d) { e.preventDefault(); const v = Math.min(0.62, Math.max(0.3, ratio + d)); setRatio(v); localStorage.setItem(RATIO_KEY, String(v)); }
+          }}
+          className="group mx-1 hidden w-3 shrink-0 cursor-col-resize items-center justify-center border-x border-transparent lg:flex">
+          <span className="h-full w-px bg-line group-hover:bg-amber group-focus:bg-amber" />
         </div>
-        {m.status === "TRANSCRIBING" && (
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-label="Transcription progress"
-            aria-valuenow={Math.round(m.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-amber transition-[width] duration-700" style={{ width: `${m.progress * 100}%` }} />
-          </div>)}
-        {m.status === "FAILED" && <p className="mt-3 flex items-center gap-3 text-sm text-[#8a3b2e]">{m.error}
-          <Button size="sm" onClick={() => void act("retry", () => api.retryMeeting(m.id))}>Try again</Button></p>}
-      </Card>
+        <div className={cn("min-w-0 flex-1 lg:block lg:pl-2", pane === "summary" ? "block" : "hidden")}>{summaryPane}</div>
+      </div>
 
-      {m.status !== "RECORDING" && (
-        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-paper/95 px-3 py-2 backdrop-blur">
-          <audio ref={audio} controls preload="metadata" className="h-9 min-w-64 flex-1" src={api.meetingAudioUrl(m.id)}
-            onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} aria-label="Meeting recording" />
-          <Select aria-label="Playback speed" value={rate} onChange={(e) => setRate(Number(e.target.value))} className="h-8 w-20 py-0 text-xs">
-            {[0.75, 1, 1.25, 1.5, 2].map((r) => <option key={r} value={r}>{r}×</option>)}
-          </Select>
-          <label className="flex items-center gap-1 text-xs text-muted"><input type="checkbox" aria-label="Follow along" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow along</label>
-          <span className="hidden items-center gap-1 text-xs text-muted xl:flex" title="Space play/pause · J/L back/ahead 5 s · / search · N next match">
-            <Keyboard size={13} aria-hidden /> Space · J/L · / · N</span>
-        </div>
-      )}
-
-      {ready && (
-        <>
-          <div className="flex gap-1 lg:hidden" role="tablist" aria-label="Review">
-            {([["transcript", "Transcript"], ["side", "Summary & details"]] as const).map(([k, label]) => (
-              <button key={k} role="tab" type="button" aria-selected={narrowTab === k} onClick={() => setNarrowTab(k)}
-                className={cn("rounded-full px-3 py-1 text-sm font-semibold", narrowTab === k ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
-          </div>
-          <div ref={split} className="flex min-h-0 flex-col gap-3 lg:flex-row lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
-            <div className={cn("min-w-0 lg:block lg:w-[var(--tw)] lg:flex-none", narrowTab === "transcript" ? "block" : "hidden")}>{transcriptPane}</div>
-            <div role="separator" aria-orientation="vertical" aria-label="Resize transcript and summary" tabIndex={0}
-              aria-valuenow={Math.round(ratio * 100)} aria-valuemin={35} aria-valuemax={70}
-              onPointerDown={drag} onKeyDown={(e) => {
-                const d = e.key === "ArrowLeft" ? -0.05 : e.key === "ArrowRight" ? 0.05 : 0;
-                if (d) { e.preventDefault(); const v = Math.min(0.7, Math.max(0.35, ratio + d)); setRatio(v); localStorage.setItem(RATIO_KEY, String(v)); }
-              }}
-              className="group hidden w-3 shrink-0 cursor-col-resize items-center justify-center lg:flex">
-              <span className="h-12 w-1 rounded-full bg-line group-hover:bg-amber group-focus:bg-amber" />
-            </div>
-            <div className={cn("min-w-0 flex-1 lg:block", narrowTab === "side" ? "block" : "hidden")}>{sidePane}</div>
-          </div>
-        </>
-      )}
-
-      <SummaryHandoff meetingId={m.id} open={handoff} onOpenChange={setHandoff} onSaved={reload} />
-      <RetranscribeDialog m={m} open={redo} onOpenChange={setRedo} onDone={reload} />
-      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete} title="Delete this meeting?"
+      <SummaryHandoff meetingId={m.id} open={dlg === "handoff"} onOpenChange={(o) => setDlg(o ? "handoff" : "")} onSaved={reload} />
+      <RetranscribeDialog m={m} open={dlg === "redo"} onOpenChange={(o) => setDlg(o ? "redo" : "")} onDone={reload} />
+      <SpeakersDialog m={m} open={dlg === "speakers"} onOpenChange={(o) => setDlg(o ? "speakers" : "")} reload={reload} />
+      <Dialog open={dlg === "delete"} onOpenChange={(o) => setDlg(o ? "delete" : "")} title="Delete this meeting?"
         description="The recording and its transcript are removed from this PC. This can't be undone.">
         <div className="flex justify-end gap-2">
-          <Button onClick={() => setConfirmDelete(false)}>Keep it</Button>
-          <Button variant="danger" onClick={async () => { setConfirmDelete(false); await run(() => api.deleteMeeting(m.id)); onDeleted(); }}>
+          <Button onClick={() => setDlg("")}>Keep it</Button>
+          <Button variant="danger" onClick={async () => { setDlg(""); await run(() => api.deleteMeeting(m.id)); onDeleted(); }}>
             <Trash2 size={14} aria-hidden /> Delete</Button>
         </div>
       </Dialog>

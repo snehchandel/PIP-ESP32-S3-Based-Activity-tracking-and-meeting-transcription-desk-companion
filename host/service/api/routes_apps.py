@@ -164,7 +164,7 @@ def pair(body: PairIn, req: Request) -> dict[str, Any]:
     except PermissionError as e:
         raise HTTPException(429, str(e)) from e
     if got is None:
-        raise HTTPException(401, "That code isn't valid or has expired. Make a new one in PIP > Settings > Connected apps.")
+        raise HTTPException(401, "That code isn't valid or has expired. Make a new one in PIP > Settings > Connections.")
     app, key = got
     return {"key": key, "app": app, "api": "/api/v1", "version": API_VERSION}
 

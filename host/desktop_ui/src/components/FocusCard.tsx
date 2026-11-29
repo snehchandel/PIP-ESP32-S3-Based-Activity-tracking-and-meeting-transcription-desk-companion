@@ -1,7 +1,7 @@
 import { Check, CircleParking, Coffee, Pause, Play, Scissors, SkipForward } from "lucide-react";
 import { useState } from "react";
 import { api } from "../api/client";
-import { fmtMs, useLive } from "../api/live";
+import { fmtMs, useLive, usePip } from "../api/live";
 import { RescueDialog } from "./RescueDialog";
 import { Button } from "./ui/button";
 import { Badge, Card, Empty } from "./ui/primitives";
@@ -14,6 +14,7 @@ const STATE_COPY: Record<string, string> = {
 
 export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }) {
   const { state, run } = useLive();
+  const pip = usePip();
   const [splitOpen, setSplitOpen] = useState(autoOpenSplit);
   const task = state?.active_task;
   const step = task?.steps.find((s) => s.id === state?.active_step_id);
@@ -23,7 +24,7 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
     return (
       <Card aria-labelledby="focus-title">
         <h2 id="focus-title" className="mb-3 text-[15px] font-bold">Focus</h2>
-        <Empty>No active task yet. Type a brain dump above (or hold KEY on PIP) and pick one thing.</Empty>
+        <Empty>No active task yet. Type a brain dump above{pip.known ? " (or hold KEY on PIP)" : ""} and pick one thing.</Empty>
       </Card>
     );
   }

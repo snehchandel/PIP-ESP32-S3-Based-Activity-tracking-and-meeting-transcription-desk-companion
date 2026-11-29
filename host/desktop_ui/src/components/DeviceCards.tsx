@@ -70,7 +70,7 @@ export function ConnectionCard() {
 }
 
 /** Pair this PC with a PIP that is already on Wi-Fi, without the cable (ADR-045): PIP shows a 12-character code. */
-function PairOverWifi({ onDone }: { onDone: () => void }) {
+export function PairOverWifi({ onDone }: { onDone: () => void }) {
   const { run } = useLive();
   const [code, setCode] = useState("");
   const [host, setHost] = useState("");

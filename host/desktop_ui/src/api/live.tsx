@@ -139,3 +139,10 @@ export function fmtMs(ms: number): string {
   const s = Math.ceil(Math.max(0, ms) / 1000);
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** Has a PIP board ever been connected to this app? Until then the app hides everything about the board. */
+export function usePip(): { known: boolean; linked: boolean } {
+  const { health } = useLive();
+  const linked = health?.link_state === "TETHERED";
+  return { known: linked || !!health?.device_known, linked };
+}

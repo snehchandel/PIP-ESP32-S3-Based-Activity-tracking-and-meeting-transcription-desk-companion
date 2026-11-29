@@ -460,7 +460,7 @@ function TranscriptPreview({ node, graph, onPick, onOpen, onClose }: PreviewProp
         {!d ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading transcript…</p>
           : !m ? <p className="text-sm text-[#8a3b2e]">Couldn't load this meeting{d.err ? `: ${d.err}` : ""}.</p>
             : m.status !== "READY" ? <Empty>{m.status === "FAILED" ? `Transcription failed: ${m.error ?? "unknown error"}. Open the meeting to try again.`
-              : m.status === "RECORDING" ? "Still recording on PIP. The transcript appears here once it's transcribed."
+              : m.status === "RECORDING" ? "Still recording. The transcript appears here once it's transcribed."
                 : `Transcribing${m.status === "TRANSCRIBING" ? ` (${Math.round(m.progress * 100)}%)` : ""}… the transcript appears here when it's ready.`}</Empty>
               : turns.length === 0 ? <Empty>No speech was found in this recording.</Empty> : (
                 <>
@@ -731,7 +731,7 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
             : !graph ? <p className="grid h-full place-items-center text-sm text-muted"><span className="flex items-center gap-2">
               <Loader2 size={14} className="animate-spin" aria-hidden /> Drawing your meetings…</span></p>
               : empty ? <div className="grid h-full place-items-center p-6"><Empty>{archived ? "No meetings yet."
-                : "No meetings to show. Record one on PIP (hold KEY, choose Meeting) or import audio — archived meetings appear with “Include archived”."}</Empty></div>
+                : "No meetings to show. Record one (Meetings > New recording) or import audio — archived meetings appear with “Include archived”."}</Empty></div>
                 : <GraphCanvas nodes={nodes} edges={edges} selected={selected} matches={matches} centerReq={centerReq}
                   onSelect={onSelect} onOpen={onOpenMeeting} />}
         </div>

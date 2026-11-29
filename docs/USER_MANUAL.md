@@ -180,7 +180,9 @@ host**.
 - Keyboard: **Space** start/pause · **N** brain dump · **S** cut in half · **1–8** switch views.
 
 ## 5a. Recording meetings — with PIP, this PC or your phone
-Open **Meetings**. The **Record a meeting** bar at the top has three ways in:
+Open **Meetings** (left sidebar). The meetings list on the left has **New recording**, an import button (or drop a file
+anywhere on the page), and a search box that finds words in every meeting or, with **Ask**, answers a question.
+**New recording** offers three ways in (*PIP* only appears once a PIP was connected):
 - **Start on this PC** records with the Windows default microphone and, ticked by default, **what this PC plays** —
   the other people on a Teams, Zoom or Meet call. *Microphone & options* picks another microphone (a headset, a USB
   or conference microphone) and has a **Test** button that listens for a moment and says whether it sounds good.
@@ -196,24 +198,26 @@ Open **Meetings**. The **Record a meeting** bar at the top has three ways in:
   your own network, never for web sites). Then tap **Start recording** — keep the page open with the screen on. Or
   **Send a recording** you made with Voice Memos / Recorder. On Android you can add the page to the home screen; it
   then appears in the **Share** menu. On iPhone the page explains a one-time *Send to PIP* shortcut for the Share
-  menu. Connected phones are listed in **Settings → Connected apps & phones**, where you can remove them.
+  menu. Connected phones are listed in **Settings → Connections**, where you can remove them.
 - **Import a recording**: drag an audio or video file onto the Meetings page, or use **Import a recording**.
 
-**Reviewing a meeting.** Pick it in the list (the search box above the list finds words in every transcript and
-summary; **Ask** answers a question from your meetings, on this PC). The recording stays at the top while you
-scroll: playback speed, **Follow along** (the transcript scrolls with the audio), and keys **Space** play/pause,
-**J / L** back / ahead 5 s, **/** search the transcript, **N** next match. The transcript is on the left — click a
-time to listen from there, change a line's speaker, or fix a word with the pencil. On the right: **Summary**,
-**Action items**, **Speakers** (name a voice once and PIP recognises it later) and **Notes**. Drag the divider to
-give either side more room.
-- **Copy** puts the summary, the transcript or the action items on the clipboard; **Export** saves Markdown, text,
-  subtitles, JSON or the audio.
-- **Format** (Summary tab) shows the summary as *PIP standard* or as a stand-up, 1:1, project sync, retrospective,
+**Reviewing a meeting.** Pick it in the list. The **transcript** is on the left with the player (speed, **Follow**:
+the transcript scrolls with the audio); click a time to listen, change a line's speaker, or fix a word with the
+pencil. Its toolbar has **Copy**, **Recording** (show the file in its folder, download it, transcribe again) and
+**Speakers** (name a voice once and PIP recognises it later). The box under the transcript is for **context**: who
+was there and what it was for. PIP uses it when it writes the note, and keeps it as your notes. The **note** is on
+the right: **Generate note** writes it with the AI chosen next to it (*On this PC*, *Kimi* or *Another AI*);
+**Template** picks the format; **Copy** and **Export** share it. Action items are a table; **Plan these…** turns
+them into tasks or reminders. Keys: **Space** play/pause, **J / L** back / ahead 5 s, **/** search, **N** next match.
+Archive, delete and the graph are under **⋯**.
+- **Template** shows the summary as *PIP standard* or as a stand-up, 1:1, project sync, retrospective,
   client call, brainstorm or lecture — or your own format (**Settings → Summary formats → New format**: name the
   sections and say what goes in each). Switching only rewrites the summary's sections (under a minute on this PC);
   action items and the calendar stay as they are. **Make again** makes the whole summary again, on this PC or with
   Kimi.
-- **Transcribe again** redoes the transcript with another speech model (for example Whisper large-v3 for another
+- **Where recordings are kept:** **Settings › Meetings**. Choose a folder (for example a bigger drive), and tick
+  *Also move the recordings I already have* to move them along.
+- **Transcribe again** (Recording menu) redoes the transcript with another speech model (for example Whisper large-v3 for another
   language). Names you gave carry over, and what you did with the action items is kept.
 
 ## 5b. Meetings: summaries, Obsidian and questions
@@ -256,9 +260,9 @@ give either side more room.
   then the meeting notes, and a transcript only for exact wording (see `_About these notes.md` in the folder).
 
 ## 5c. Connecting your own app or AI assistant
-**Settings → Connected apps & phones** lets other software use PIP on this PC — each with its own key and only for
-what you allow (read meetings, add recordings, record, tasks). **Pair an app with a code** for an app on another
-device, **Add an app with a key** for a script; **Reachable on my home network** opens PIP to your home network over
+Settings is split into sections in a list on the left. **Settings → Connections** lets other software use PIP on this PC — each with its own key and only for
+what you allow (read meetings, add recordings, record, tasks). Each kind has a short step-by-step wizard: **A phone**, **An AI assistant**, **Your own app** (a code for an app on
+another device, a key for a script on this PC) and **A webhook**. **Reachable on my home network** opens PIP to your home network over
 HTTPS (every call still needs a key; the desktop app itself stays private). **AI assistants (MCP)** copies the setup
 for Claude Desktop, Claude Code and others, so an assistant can search your meetings, read summaries and start a
 recording. **Webhooks** tell your own server when a meeting is recorded, transcribed or summarised. Developers: see

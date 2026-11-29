@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import { AwayCard, ConnectionCard, FirmwareCard } from "../components/DeviceCards";
 import { RlcdMirror } from "../components/RlcdMirror";
+import { PipWizard } from "../components/wizards";
 import { Button } from "../components/ui/button";
 import { Badge, Card, CardTitle, PageHeader } from "../components/ui/primitives";
 
@@ -34,7 +35,20 @@ export default function DeviceView() {
     const t = window.setInterval(() => void api.diagnostics().then((d) => setDiag(d.diag)).catch(() => undefined), 10000);
     return () => window.clearInterval(t);
   }, [linked]);
+  const pip = usePip();
+  const [wiz, setWiz] = useState(false);
   const press = (b: "KEY" | "BOOT", g: "SHORT" | "DOUBLE" | "HOLD", ms = 0) => run(() => api.simulateButton(b, g, ms));
+  if (!pip.known) {
+    return (
+      <>
+        <PageHeader title="PIP device" />
+        <Card><CardTitle>No PIP connected yet</CardTitle>
+          <p className="text-sm text-muted">PIP is an optional desk companion. Everything else in this app works without it.</p>
+          <Button variant="primary" className="mt-3" onClick={() => setWiz(true)}>Connect a PIP</Button></Card>
+        {wiz && <PipWizard open onOpenChange={setWiz} />}
+      </>
+    );
+  }
   const shown = linked ? diag : null;
   return (
     <>

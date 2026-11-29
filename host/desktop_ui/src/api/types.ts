@@ -96,6 +96,7 @@ export interface MeetingSettings {
   summary_quality: "careful" | "fast"; my_name: string; my_name_set: boolean;
   speech_model: string; speech_model_active: string; speech_models: string[]; gpu_speech: boolean;
   transcript_cleanup: boolean; summary_template: string;
+  recordings_dir: string; recordings_dir_default: string; recordings_dir_custom: boolean; can_pick_folder: boolean;
 }
 export interface VoiceProfile { id: string; name: string; samples: number; updated_at: string }
 export interface Reminder { id: string; title: string; due_utc: string; timezone: string; done: number }
@@ -124,7 +125,7 @@ export interface FullState {
 export interface Health {
   status: string; device_transport: "SIMULATOR" | "USB_HARDWARE" | "WIFI" | "WIFI_AWAY" | "DISCONNECTED";
   link_state: "TETHERED" | "STANDALONE"; planner_mode: "KIMI" | "AI_NOT_CONFIGURED"; stt_mode: string; tts_mode: string;
-  revision: number;
+  revision: number; device_known?: boolean;
 }
 
 export interface PlanStep { title: string; duration_min: number; is_starter: boolean }

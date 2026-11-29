@@ -84,7 +84,7 @@ class AccessGuard:
                 return
             if need and not app_key.allows(need):
                 await self._deny(scope, receive, send, 403,
-                                 f"This app needs the '{need}' permission (PIP > Settings > Connected apps).")
+                                 f"This app needs the '{need}' permission (PIP > Settings > Connections).")
                 return
             scope["state"]["app_key"] = app_key
         elif local:
@@ -98,7 +98,7 @@ class AccessGuard:
                 return
         elif not path.startswith(OPEN_REMOTE) or path.startswith("/api/v1/pair/"):
             await self._deny(scope, receive, send, 401,
-                             "An access key is needed. Pair this app or phone in PIP > Settings > Connected apps.")
+                             "An access key is needed. Pair this app or phone in PIP > Settings > Connections.")
             return
         await self.app(scope, receive, send)
 

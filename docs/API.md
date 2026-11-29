@@ -7,7 +7,7 @@ to your own PC.
 
 - **On the same PC:** `http://127.0.0.1:18421/api/v1/...`
 - **From a phone or another computer at home:** `https://<your PC>:18424/api/v1/...` (turn on
-  *Settings > Connected apps > Reachable on my home network*; the page lists the addresses)
+  *Settings > Connections > Reachable on my home network*; the page lists the addresses)
 - **From anywhere:** the same through Tailscale (`tailscale serve`) or another tunnel you trust
 
 Interactive reference (every route, try-it-out): `http://127.0.0.1:18421/api/docs`.
@@ -16,7 +16,7 @@ Interactive reference (every route, try-it-out): `http://127.0.0.1:18421/api/doc
 
 ## 1. Get a key (pairing)
 
-1. In PIP: **Settings > Connected apps > Pair an app**. PIP shows a code such as `K7QM-2XRA` (valid 10 minutes, one use).
+1. In PIP: **Settings > Connections > Your own app** (on another device). PIP shows a code such as `K7QM-2XRA` (valid 10 minutes, one use).
 2. Your app sends it:
 
 ```http
@@ -34,7 +34,7 @@ Content-Type: application/json
 3. Store the key safely (Keychain on iOS, Keystore on Android). Send it on every call:
    `Authorization: Bearer pip_3n8...`. On WebSockets, where browsers can't set headers, use `?key=pip_3n8...`.
 
-You can also make a key directly in *Connected apps > Add app* and paste it into your app. The user can change an
+You can also make a key directly in *Settings > Connections > Your own app* (on this PC) and paste it into your app. The user can change an
 app's permissions or remove it at any time, and a removed key gets `401` from then on.
 
 ### Permissions

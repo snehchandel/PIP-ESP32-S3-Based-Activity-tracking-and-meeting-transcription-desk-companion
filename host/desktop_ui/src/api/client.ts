@@ -142,6 +142,7 @@ export const api = {
   cleanTranscripts: () => req<{ lines_changed: number; lines_removed: number }>("POST", "/meetings/clean-transcripts"),
   meetingSettings: () => req<MeetingSettings>("GET", "/settings/meetings"),
   setMeetingSettings: (body: { summary_mode?: string; local_ai_model?: string; obsidian_vault?: string; obsidian_folder?: string; summary_template?: string;
+    recordings_dir?: string; move_existing?: boolean;
     summary_quality?: string; my_name?: string; speech_model?: string; transcript_cleanup?: boolean }) =>
     req<MeetingSettings>("PUT", "/settings/meetings", body),
   localModels: () => req<LocalModels>("GET", "/settings/local-ai/models"),
@@ -217,6 +218,8 @@ export const api = {
   mcpConfig: () => req<McpConfig>("GET", "/apps/mcp-config"),
   qrUrl: (text: string) => `${BASE}/apps/qr.svg?text=${encodeURIComponent(text)}`,
   setup: () => req<SetupStatus>("GET", "/setup"),
+  pickFolder: (start = "") => req<{ path: string }>("POST", `/settings/pick-folder?start=${encodeURIComponent(start)}`),
+  openFolder: (meetingId?: string) => req<{ opened: string }>("POST", `/app/open-folder${meetingId ? `?mid=${meetingId}` : ""}`),
   pairDevice: (code: string, host: string) => req<{ paired: boolean; host: string; mac: string }>("POST", "/device/pair", { code, host }),
   saveSetup: (done: boolean, record_with?: string[]) => req<{ done: boolean }>("PUT", "/setup", { done, record_with: record_with ?? null }),
 };

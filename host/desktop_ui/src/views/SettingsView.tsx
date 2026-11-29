@@ -1,25 +1,58 @@
-import { Download, ShieldCheck } from "lucide-react";
+import { Bot, Cpu, CloudSun, Download, Link2, Mic, Settings2, ShieldCheck, Users } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import type { Settings } from "../api/types";
 import { AiUsageCard } from "../components/AiUsageCard";
-import { ConnectedAppsCard } from "../components/ConnectedApps";
-import { WakeWordCard } from "../components/DeviceCards";
+import { ConnectionsPanel } from "../components/ConnectedApps";
+import { AwayCard, ConnectionCard, FirmwareCard, WakeWordCard } from "../components/DeviceCards";
+import { RecordingsFolderCard } from "../components/RecordingsFolderCard";
 import { ApiKeyCard, GpuSpeechCard, MeetingAiCard, SpeechCard, VocabularyCard } from "../components/SettingsCards";
 import { TemplatesCard } from "../components/TemplatesCard";
 import { WeatherCard } from "../components/WeatherCard";
+import { AwayWizard, PipWizard } from "../components/wizards";
 import { Button } from "../components/ui/button";
-import { Card, CardTitle, PageHeader } from "../components/ui/primitives";
+import { Card, CardTitle } from "../components/ui/primitives";
+import { cn } from "../lib/utils";
+
+/* Settings, one topic at a time: a short list of sections on the left, that section's cards on the right. */
+
+type Sec = "general" | "meetings" | "speech" | "ai" | "connections" | "pip" | "weather";
+
+const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] = [
+  { id: "general", label: "General", icon: Settings2, hint: "Setup, privacy, this PC" },
+  { id: "meetings", label: "Meetings", icon: Users, hint: "Summaries, formats, where recordings go" },
+  { id: "speech", label: "Voice & speech", icon: Mic, hint: "Speech-to-text, voices, your words" },
+  { id: "ai", label: "AI planning", icon: Bot, hint: "Kimi key, usage and budget" },
+  { id: "connections", label: "Connections", icon: Link2, hint: "Phones, apps, AI assistants" },
+  { id: "pip", label: "PIP device", icon: Cpu, hint: "Wi-Fi, firmware, wake word" },
+  { id: "weather", label: "Weather", icon: CloudSun, hint: "Your location" },
+];
+
+function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="min-w-0">
+      <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+      <p className="mb-5 mt-1 text-sm text-muted">{hint}</p>
+      <div className="grid gap-5 xl:grid-cols-2">{children}</div>
+    </section>
+  );
+}
 
 export default function SettingsView() {
   const { health, run, refresh } = useLive();
+  const pip = usePip();
+  const [params, setParams] = useSearchParams();
+  const sec = (SECTIONS.some((x) => x.id === params.get("section")) ? params.get("section") : "general") as Sec;
   const [s, setS] = useState<Settings | null>(null);
   const [diag, setDiag] = useState<Record<string, unknown> | null>(null);
+  const [wiz, setWiz] = useState<"" | "pip" | "away">("");
   useEffect(() => {
     void api.settings().then(setS).catch(() => undefined);
-    void api.diagnostics().then((d) => setDiag(d.diag)).catch(() => undefined);
-  }, [health?.link_state]);
+    if (pip.known) void api.diagnostics().then((d) => setDiag(d.diag)).catch(() => undefined);
+  }, [health?.link_state, pip.known]);
   const update = (next: Settings) => { setS(next); void refresh(); };
   const exportJson = async () => {
     const data = await run(() => api.exportDiagnostics());
@@ -31,46 +64,80 @@ export default function SettingsView() {
     a.click();
     URL.revokeObjectURL(url);
   };
+  const cur = SECTIONS.find((x) => x.id === sec) ?? SECTIONS[0];
   return (
-    <>
-      <PageHeader title="Settings & Diagnostics" />
+    <div className="grid gap-6 md:grid-cols-[210px_minmax(0,1fr)]">
+      <nav aria-label="Settings sections" className="md:sticky md:top-5 md:self-start">
+        <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wide text-muted">Settings</p>
+        <ul className="flex gap-1 overflow-x-auto md:flex-col">
+          {SECTIONS.map((x) => (
+            <li key={x.id}><button type="button" aria-current={x.id === sec ? "page" : undefined}
+              onClick={() => setParams(x.id === "general" ? {} : { section: x.id }, { replace: true })}
+              className={cn("flex w-full shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold",
+                x.id === sec ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>
+              <x.icon size={16} aria-hidden /> {x.label}</button></li>))}
+        </ul>
+      </nav>
+
       {!s ? <p className="text-sm text-muted">Loading…</p> : (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <ApiKeyCard s={s} onChange={update} />
-          <AiUsageCard />
-          <SpeechCard s={s} onChange={update} />
-          <VocabularyCard />
-          <MeetingAiCard />
-          <TemplatesCard />
-          <ConnectedAppsCard />
-          <GpuSpeechCard />
-          <WakeWordCard />
-          <WeatherCard />
-          <Card aria-label="System">
-            <CardTitle>System</CardTitle>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-              <dt className="text-muted">Timezone</dt><dd>{s.timezone}</dd>
-              <dt className="text-muted">Device</dt><dd>{health?.device_transport === "USB_HARDWARE" ? "PIP over USB"
-                : health?.device_transport === "SIMULATOR" ? "Simulator" : "Not connected (plug PIP in — it links automatically)"}</dd>
-              <dt className="text-muted">App address</dt><dd className="tabular">http://127.0.0.1:{s.host_port}</dd>
-            </dl>
-            <Button size="sm" className="mt-3" onClick={async () => { await run(() => api.saveSetup(false)); window.dispatchEvent(new Event("pip:setup")); }}>
-              Run the setup again</Button>
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-paper-2 p-3 text-sm">
-              <ShieldCheck size={18} className="mt-0.5 shrink-0 text-sage" aria-hidden />
-              <p><span className="font-semibold">Privacy: </span>{s.privacy} Transcripts are never written to logs.</p>
-            </div>
-            {s.missed_alarms.length > 0 && <p className="mt-3 text-sm text-muted">
-              {s.missed_alarms.length} alarm(s) passed while the app was closed — they were not rung late.</p>}
-          </Card>
-          <Card aria-label="Device diagnostics">
-            <CardTitle aside={<Button size="sm" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export JSON</Button>}>
-              Device report</CardTitle>
-            <pre className="max-h-80 overflow-auto rounded-xl bg-ink p-3 text-xs leading-relaxed text-paper">
-              {diag ? JSON.stringify(diag, null, 2) : "No device report yet — PIP is not connected."}</pre>
-          </Card>
-        </div>
+        <Section title={cur.label} hint={cur.hint}>
+          {sec === "general" && <>
+            <Card aria-label="System">
+              <CardTitle>This PC</CardTitle>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+                <dt className="text-muted">Timezone</dt><dd>{s.timezone}</dd>
+                <dt className="text-muted">App address</dt><dd className="tabular">http://127.0.0.1:{s.host_port}</dd>
+                {pip.known && <><dt className="text-muted">PIP</dt><dd>{health?.device_transport === "USB_HARDWARE" ? "Connected by USB"
+                  : health?.device_transport === "SIMULATOR" ? "Simulator" : health?.link_state === "TETHERED" ? "Connected over Wi-Fi" : "Not connected right now"}</dd></>}
+              </dl>
+              <div className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-paper-2 p-3 text-sm">
+                <ShieldCheck size={18} className="mt-0.5 shrink-0 text-sage" aria-hidden />
+                <p><span className="font-semibold">Privacy: </span>{s.privacy} Transcripts are never written to logs.</p>
+              </div>
+              {s.missed_alarms.length > 0 && <p className="mt-3 text-sm text-muted">
+                {s.missed_alarms.length} alarm(s) passed while the app was closed — they were not rung late.</p>}
+              <Button size="sm" className="mt-3" onClick={async () => { await run(() => api.saveSetup(false)); window.dispatchEvent(new Event("pip:setup")); }}>
+                Run the setup again</Button>
+            </Card>
+            <Card aria-label="Help">
+              <CardTitle>Getting help</CardTitle>
+              <p className="text-sm text-muted">Something not working? Export a report and send it with a description of what happened.
+                It contains settings and logs, never your transcripts or keys.</p>
+              <Button size="sm" className="mt-3" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export a report</Button>
+            </Card>
+          </>}
+          {sec === "meetings" && <><MeetingAiCard /><TemplatesCard /><RecordingsFolderCard /><VocabularyCard /></>}
+          {sec === "speech" && <><SpeechCard s={s} onChange={update} /><GpuSpeechCard /></>}
+          {sec === "ai" && <><ApiKeyCard s={s} onChange={update} /><AiUsageCard /></>}
+          {sec === "connections" && <div className="xl:col-span-2"><ConnectionsPanel /></div>}
+          {sec === "pip" && (pip.known ? <>
+            <ConnectionCard />
+            <Card aria-label="Use PIP away from home">
+              <CardTitle>Use PIP away from home</CardTitle>
+              <p className="text-sm text-muted">On another Wi-Fi (office, phone hotspot) PIP can still reach this PC over the internet, encrypted end to end.</p>
+              <Button className="mt-3" onClick={() => setWiz("away")}>Set it up</Button>
+            </Card>
+            <AwayCard />
+            <FirmwareCard />
+            <WakeWordCard />
+            <Card aria-label="Device diagnostics">
+              <CardTitle aside={<Button size="sm" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export JSON</Button>}>
+                Device report</CardTitle>
+              <pre className="max-h-80 overflow-auto rounded-xl bg-ink p-3 text-xs leading-relaxed text-paper">
+                {diag ? JSON.stringify(diag, null, 2) : "No device report yet — PIP is not connected."}</pre>
+            </Card>
+          </> : (
+            <Card aria-label="Connect a PIP" className="xl:col-span-2">
+              <CardTitle>No PIP connected yet</CardTitle>
+              <p className="text-sm text-muted">PIP is an optional desk companion: one focus step at a time on its screen, a room microphone for
+                meetings, alarms that ring even when the PC is off. Everything else in this app works without it.</p>
+              <Button variant="primary" className="mt-3" onClick={() => setWiz("pip")}><Cpu size={14} aria-hidden /> Connect a PIP</Button>
+            </Card>))}
+          {sec === "weather" && <WeatherCard />}
+        </Section>
       )}
-    </>
+      {wiz === "pip" && <PipWizard open onOpenChange={(o) => { if (!o) setWiz(""); }} onDone={() => void refresh()} />}
+      {wiz === "away" && <AwayWizard open onOpenChange={(o) => { if (!o) setWiz(""); }} />}
+    </div>
   );
 }
