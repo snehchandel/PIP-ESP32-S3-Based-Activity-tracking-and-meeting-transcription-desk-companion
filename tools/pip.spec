@@ -30,7 +30,7 @@ hiddenimports = (
     + collect_submodules("uvicorn")
     + collect_submodules("webview.platforms", filter=lambda n: n.endswith(("winforms", "edgechromium", "mshtml")))
     + collect_submodules("onnx_asr") + collect_submodules("truststore")
-    + collect_submodules("mcp") + collect_submodules("soundcard") + collect_submodules("sse_starlette")  # ADR-042/043
+    + collect_submodules("mcp", filter=lambda n: not n.startswith("mcp.cli")) + collect_submodules("soundcard") + collect_submodules("sse_starlette")  # ADR-042/043
     + ["pystray._win32", "keyring.backends.Windows", "clr", "websockets", "httptools", "watchfiles"]
 )
 
