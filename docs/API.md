@@ -149,7 +149,7 @@ PIP is also an MCP server, with tools such as `list_meetings`, `get_meeting`, `s
 
 - **HTTP:** `http://127.0.0.1:18421/mcp`. Claude Code: `claude mcp add --transport http pip http://127.0.0.1:18421/mcp`.
   From another device use the home-network address with `Authorization: Bearer pip_…`.
-- **stdio** (Claude Desktop and other clients that start a command): *Settings > Connected apps > AI assistants*
+- **stdio** (Claude Desktop and other clients that start a command): *Settings > Connections > An AI assistant*
   copies the exact config. It runs `PIP.exe --mcp`, or `python tools/pip_mcp.py` from the repository.
   Set `PIP_MCP_KEY` in that config to limit the assistant to one app's permissions.
 
