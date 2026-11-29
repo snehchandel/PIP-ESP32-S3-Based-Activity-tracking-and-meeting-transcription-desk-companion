@@ -100,6 +100,17 @@ def main() -> int:
         bundled = (exe.parent / "_internal" / "firmware" / "pip_firmware.bin").exists()
         check(fw.status_code == 200 and (bool(fw.json()["available"]) or not bundled),
               f"firmware updater offers the bundled image ({str(fw.json()['available'])[:90]})")
+        ph = httpx.get(URL + "/phone/", timeout=5)
+        check(ph.status_code == 200 and "PIP on your phone" in ph.text, "phone page served (ADR-043)")
+        mcp = httpx.post(URL + "/mcp", timeout=10, headers={"accept": "application/json, text/event-stream"},
+                         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+        tools = {t["name"] for t in mcp.json().get("result", {}).get("tools", [])} if mcp.status_code == 200 else set()
+        check("list_meetings" in tools and "start_recording" in tools, f"MCP server answers ({len(tools)} tools, ADR-042)")
+        src = httpx.get(URL + "/api/v1/recording/sources", timeout=15)
+        check(src.status_code == 200 and "microphones" in src.json(),
+              f"recording sources ({len(src.json().get('microphones', []))} microphones, soundcard bundled)")
+        tpl = httpx.get(URL + "/api/v1/meetings/templates", timeout=5)
+        check(tpl.status_code == 200 and len(tpl.json()["templates"]) >= 8, "summary formats")
         g = httpx.get(URL + "/api/v1/settings/gpu-pack", timeout=15)
         check(g.status_code == 200 and not g.json()["from_python_env"], f"GPU add-on status ({g.json()['state']})")
         if not a.skip_stt:
