@@ -81,20 +81,29 @@ function FindBox({ onOpen, current }: { onOpen: (id: string, at?: number) => voi
         <Button size="sm" variant="ghost" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("kimi")} title="Ask Kimi instead (uses your AI budget)">
           {busy === "kimi" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Sparkles size={12} aria-hidden />} Kimi</Button>
       </div>}
-      {answer && <div className="space-y-2 rounded-xl border border-line bg-white p-3 text-sm" role="status">
+      {/* answers and hits scroll in their own box (at most ~a third of the window) so the meeting list stays in view */}
+      {answer && <div className="relative max-h-[34vh] space-y-2 overflow-y-auto rounded-xl border border-line bg-white p-3 pr-7 text-sm" role="status">
+        <button aria-label="Close the answer" title="Close" onClick={() => setRes(null)}
+          className="absolute right-1.5 top-1.5 rounded-full p-1 text-muted hover:bg-paper-2"><X size={13} /></button>
         <p className="whitespace-pre-line leading-relaxed">{answer.answer}</p>
-        {answer.sources.length > 0 && <div className="flex flex-wrap gap-1">{answer.sources.map((s, i) => (
-          <button key={i} className="rounded-full border border-line px-2 py-0.5 text-xs hover:bg-paper-2" onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>
-            {s.title}{s.at && ` @ ${s.at}`}</button>))}</div>}
+        {answer.sources.length > 0 && <div className="space-y-1">
+          <p className="text-xs font-semibold text-muted">Sources · click to open the meeting there</p>
+          <div className="flex flex-wrap gap-1">{answer.sources.map((s, i) => (
+            <button key={i} className="rounded-full border border-line px-2 py-0.5 text-xs hover:bg-paper-2"
+              title={s.at ? `Open “${s.title}” at ${s.at}` : `Open “${s.title}”`} onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>
+              {one ? (s.at || "Notes") : s.title}{!one && s.at && ` @ ${s.at}`}</button>))}</div></div>}
         <p className="text-xs text-muted">Answered by {answer.engine.startsWith("local/") ? "this PC" : answer.engine}.</p></div>}
-      {hits && (hits.length === 0 ? <p className="text-sm text-muted">Nothing found in {where}.</p> : (
-        <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-xl border border-line bg-white p-1">
+      {hits && <div className="flex items-center justify-between text-xs text-muted">
+        <span>{hits.length === 0 ? `Nothing found in ${where}.` : `${hits.length} match${hits.length === 1 ? "" : "es"} in ${where}`}</span>
+        <button aria-label="Close the results" title="Close" onClick={() => setRes(null)} className="rounded-full p-1 hover:bg-paper-2"><X size={13} /></button></div>}
+      {hits && hits.length > 0 && (
+        <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto rounded-xl border border-line bg-white p-1">
           {hits.map((h, i) => (
             <li key={i}><button className="w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-paper-2/70" onClick={() => onOpen(h.meeting_id, h.start_s)}>
               <span className="font-semibold">{h.title}</span> <span className="text-muted">{h.date}{h.at && ` @ ${h.at}`}</span>
               <span className="block text-muted">{h.snippet.split("**").map((part, j) => (j % 2 ? <b key={j} className="text-ink">{part}</b> : <span key={j}>{part}</span>))}</span>
             </button></li>))}
-        </ul>))}
+        </ul>)}
     </div>
   );
 }
@@ -194,7 +203,7 @@ export default function MeetingsView() {
             {importing ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Upload size={15} aria-hidden />}</Button>
         </div>
         <FindBox onOpen={open} current={all.find((m) => m.id === sel) ?? null} />
-        <nav aria-label="All meetings" className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <nav aria-label="All meetings" className="min-h-[9rem] flex-1 overflow-y-auto pr-1">
           {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
             <div key={g} className="mb-2">
               <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{g}</p>

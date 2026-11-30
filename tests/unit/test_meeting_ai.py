@@ -240,6 +240,22 @@ def test_search_and_questions_use_only_the_matching_passages(manager, tmp_path) 
     assert "couldn't find" in svc.ask("What about the zebra migration?")["answer"] and len(llm.calls) == n  # no call
 
 
+def test_answer_buttons_are_only_the_places_it_cites(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _service(manager, tmp_path, ScriptedLLM())
+    budget = _meeting(svc, "Budget chat", [("Ana", "Hello."), ("Sam", "I'll send the Q3 budget."), ("Ana", "Thanks.")])
+    garden = _meeting(svc, "Garden club", [("Bo", "The budget for tomatoes is small.")] * 3)
+    read = [{"meeting_id": mid, "title": t, "date": "2026-11-24 10:00", "kind": k, "start_s": s, "at": ""}
+            for mid, t, k, s in ((budget, "Budget chat", "summary", None), (budget, "Budget chat", "turn", 5.0),
+                                 (budget, "Budget chat", "turn", 5.0), (garden, "Garden club", "turn", 0.0))]
+    # cited twice, once with a clock time (09:18 is past the end of a 15 s recording), garden never cited
+    out = ask_mod.cited_sources(svc.repo, "Sam sends it [Budget chat @ 00:05] [budget chat] [Budget chat @ 09:18].",
+                                read)
+    assert [(s["meeting_id"], s["start_s"], s["at"]) for s in out] == [(budget, 5.0, "00:05")]
+    # nothing cited: one button per meeting read, the timed passage preferred
+    out = ask_mod.cited_sources(svc.repo, "Sam sends it.", read)
+    assert [(s["meeting_id"], s["start_s"]) for s in out] == [(budget, 5.0), (garden, 0.0)]
+
+
 def test_a_question_about_one_meeting_reads_its_whole_transcript(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
     llm = ScriptedLLM()
     svc = _service(manager, tmp_path, llm)

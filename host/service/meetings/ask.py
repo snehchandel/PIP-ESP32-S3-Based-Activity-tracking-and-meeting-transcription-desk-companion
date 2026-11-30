@@ -78,7 +78,8 @@ def build_context(repo: MeetingRepo, hits: list[dict[str, Any]], budget: int = C
         names = {sp["key"]: sp["name"] for sp in m["speakers"]}
         turns = speaker_turns(repo.segments(mid), names)
         starts = [t for _, t, _ in turns]
-        lines = [f"## {m['title']} ({mh[0]['date']})"]
+        # the date only: a clock time here ("09:18") was copied into citations as if it were a place in the recording
+        lines = [f"## {m['title']} (recorded {mh[0]['date'][:10]})"]
         if (m.get("summary") or {}).get("summary"):
             lines.append("Summary: " + m["summary"]["summary"][:500])
         picked: set[int] = set()
@@ -121,7 +122,48 @@ def ask(repo: MeetingRepo, llm: TextLLM, question: str, meeting_id: str | None =
         return {"answer": "I couldn't find anything about that in your meetings.", "sources": [], "context_chars": 0}
     context, sources = build_context(repo, hits)
     answer = llm(ASK_PROMPT, f"Question: {question}\n\nExcerpts:\n{context}")
-    return {"answer": answer, "sources": sources, "context_chars": len(context)}
+    return {"answer": answer, "sources": cited_sources(repo, answer, sources), "context_chars": len(context)}
+
+
+CITE = re.compile(r"\[([^\[\]@]{2,120}?)(?:\s*@\s*(\d{1,2}:\d{2}(?::\d{2})?))?\]")
+
+
+def _secs(at: str) -> float:
+    b = [int(x) for x in at.split(":")]
+    return float(b[0] * 3600 + b[1] * 60 + b[2] if len(b) == 3 else b[0] * 60 + b[1])
+
+
+def cited_sources(repo: MeetingRepo, answer: str, read: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The places the answer actually cites ([Meeting @ mm:ss] / [Meeting]), in the order it cites them, once each -
+    not every passage it was given. A time past the end of the recording is dropped (it was a clock time). When the
+    answer cites nothing, one button per meeting it read (its first passage with a time)."""
+    by_title = {s["title"].strip().lower(): s for s in read}
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, float | None]] = set()
+    for title, at in CITE.findall(answer):
+        base = by_title.get(title.strip().lower())
+        if base is None:
+            continue
+        start: float | None = _secs(at) if at else None
+        m = repo.get(base["meeting_id"])
+        if start is not None and m is not None and start > float(m.get("duration_s") or 0) + 1:
+            start = None
+        key = (base["meeting_id"], start)
+        if key in seen or (start is None and any(k[0] == base["meeting_id"] for k in seen)):
+            continue
+        seen.add(key)
+        out.append({**base, "kind": "turn" if start is not None else "summary", "start_s": start,
+                    "at": clock(start) if start is not None else ""})
+    if out:
+        # a meeting cited both with and without a time: the timed buttons are enough
+        timed = {s["meeting_id"] for s in out if s["start_s"] is not None}
+        return [s for s in out if s["start_s"] is not None or s["meeting_id"] not in timed][:8]
+    first: dict[str, dict[str, Any]] = {}
+    for s in read:
+        cur = first.get(s["meeting_id"])
+        if cur is None or (cur["start_s"] is None and s["start_s"] is not None):
+            first[s["meeting_id"]] = s
+    return list(first.values())[:5]
 
 
 def _bullets(items: list[Any]) -> str:
@@ -183,7 +225,7 @@ def ask_one(repo: MeetingRepo, llm: TextLLM, question: str, meeting_id: str,
     answer = llm(ONE_PROMPT, f"Question: {question}\n\n{context}")
     # the times the answer cites become its sources (buttons that jump the player there)
     sources = [{"meeting_id": meeting_id, "title": m["title"], "date": date, "kind": "turn", "start_s": s,
-                "at": clock(s)} for s in _cited(answer)[:12]]
+                "at": clock(s)} for s in _cited(answer) if s <= float(m.get("duration_s") or 0) + 1][:8]
     if not sources:
         sources = [{"meeting_id": meeting_id, "title": m["title"], "date": date, "kind": "summary",
                     "start_s": None, "at": ""}]
