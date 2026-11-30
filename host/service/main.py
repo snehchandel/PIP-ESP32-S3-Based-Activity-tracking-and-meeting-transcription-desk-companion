@@ -97,9 +97,13 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             if path.startswith("api/"):
                 return JSONResponse({"detail": "Not Found"}, status_code=404)
             candidate = (UI_DIST / path).resolve()
+            # no-cache: the page must be checked on every load, or the app window (WebView2) keeps showing an old
+            # build - its script names change with every build (assets/index-<hash>.js), the page is what points to
+            # them. The page is ~0.5 KB, the scripts it names stay cached.
+            fresh = {"Cache-Control": "no-cache"}
             if path and candidate.is_file() and UI_DIST.resolve() in candidate.parents:
-                return FileResponse(candidate)
-            return FileResponse(UI_DIST / "index.html")  # client-side routes
+                return FileResponse(candidate, headers=fresh)
+            return FileResponse(UI_DIST / "index.html", headers=fresh)  # client-side routes
 
     return app
 
