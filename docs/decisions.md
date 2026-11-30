@@ -757,3 +757,22 @@ random picks from a library.
   Python + ESP-IDF pair; a 60-bit code with ECDH gives the same protection here).
 - **Not yet on hardware:** the hotspot, WPS and pairing with real button presses (1.9.0/1.9.1 were installed by OTA
   and run stably; `simulate-button` is simulator-only).
+
+## ADR-046 — Parakeet hears joined speech pieces; lines still break at pauses
+- **Problem:** transcripts lost words where the recording clearly had speech. On the user's 54-min far-field meeting
+  (median level -44 dBFS) the VAD at Silero's default threshold 0.5 marked 124 s of speech that got no line, and
+  the pieces it cut at every 0.5 s pause (~3 s each, 151 per 10 min) gave Parakeet too little context: it dropped
+  and garbled words (whole phrases came out as unrelated words).
+  Batching (4 chunks per run), vocabulary boosting and gain normalisation made no real difference.
+- **Change** (`speech/parakeet.py`): VAD threshold 0.35; speech pieces less than 2 s apart are joined (the pause
+  included) into chunks of up to 20 s (`join_spans`); 0.25 s of audio either side of a chunk, never overlapping the
+  next. A line ends at a sentence end (>= 1.5 s, as before) **or** where the next token begins >= 0.9 s after the
+  last, so lines still follow turns inside a longer chunk.
+- **Measured** on a copy of the user's 8 meetings (4.5 h), the full pipeline with CAM++ + NME-SC, against the
+  speakers saved in the database (not ground truth; the newest meeting's saved speakers came from the old
+  chunking itself): words 36,588 -> 38,956 (+6.5 %; +18 % on the far-field meeting, two 10-min stretches +15 / +31 %),
+  same speaker count in all 8, agreement with the saved speakers 0.930 -> 0.918 (the 7 fair meetings ~equal),
+  lines spanning two saved speakers 3.7 -> 6.4 min (without the pause rule: 7.0). No AMI references on the PC this
+  time, so no WER; read side by side, the joined chunks are clearly more accurate.
+- **Next:** ES7210 input gain is 30 dB with peaks at -12 dBFS (about +6 dB headroom); the fine-tune on corrected
+  meetings (ADR-039).

@@ -242,7 +242,8 @@ on 20 ms idle with a partial frame.
   dated items as kind 3 (`others=true` for other people's). Ollama needs `OLLAMA_FLASH_ATTENTION=1` and
   `OLLAMA_KV_CACHE_TYPE=q8_0` (user env) for the 16k context on the 8 GB GPU. Meeting speech: NVIDIA Parakeet-TDT-0.6B v3 on the
   GPU, CPU as fallback (`speech/parakeet.py`, onnx-asr + onnxruntime-gpu 1.24.4 = CUDA 12, 2.5 GB pinned download, Whisper
-  fallback, vocabulary phrase boosting in `speech/boost.py`; ADR-039/040); Whisper `large-v3-turbo` on
+  fallback, vocabulary phrase boosting in `speech/boost.py`; ADR-039/040; VAD pieces joined into <= 20 s chunks so the
+  model has context, lines still break at pauses, ADR-046); Whisper `large-v3-turbo` on
   the GPU stays selectable (CUDA wheels `nvidia-cublas-cu12`/`nvidia-cudnn-cu12`, DLL path set in `speech/stt.py`).
   Model downloads go through `webclient.download_client()` (Windows certificate store).
   Another AI agent (ADR-036): `GET /meetings/{id}/export?format=ai` (prompt + transcript), `GET /meetings/summary-prompt`,

@@ -36,6 +36,31 @@ def test_sentences_become_lines_in_meeting_time() -> None:
     assert lines[1][1] == 104.5
 
 
+def test_a_pause_inside_a_chunk_starts_a_new_line() -> None:
+    # no full stop at the turn ("so we agreed" / "yeah sounds good"), but a 1.2 s pause: two lines
+    toks = [" so", " we", " agreed", " yeah", " sounds", " good"]
+    times = [0.0, 0.3, 0.6, 1.8, 2.1, 2.4]
+    lines = split_sentences(toks, times, start_s=0.0, end_s=3.0)
+    assert [t for *_, t in lines] == ["so we agreed", "yeah sounds good"]
+    assert lines[0][1] <= lines[1][0] == 1.8
+
+
+def test_short_speech_pieces_are_heard_together_with_some_audio_around() -> None:
+    sr = parakeet.SR
+    s = [(10 * sr, 12 * sr), (13 * sr, 15 * sr),    # 1 s apart: one chunk
+         (20 * sr, 25 * sr),                         # 5 s later: a new chunk
+         (26 * sr, 45 * sr),                         # 1 s after, but joined it would pass 20 s
+         (int(45.3 * sr), 47 * sr)]                  # 0.3 s after, but joined it would pass 20 s: pads must not overlap
+    chunks = parakeet.join_spans(s, total=int(47.1 * sr))
+    pad = int(parakeet.PAD_S * sr)
+    assert chunks[0] == (10 * sr - pad, 15 * sr + pad)
+    assert chunks[1] == (20 * sr - pad, 25 * sr + pad)
+    assert chunks[2][0] == 26 * sr - pad and chunks[2][1] <= chunks[3][0]  # never overlapping (no word twice)
+    assert chunks[3][1] == int(47.1 * sr)                                 # padding stops at the end of the audio
+    assert parakeet.join_spans([(0, sr)], total=sr) == [(0, sr)]
+    assert parakeet.join_spans([], total=sr) == []
+
+
 # ---- the pinned download ------------------------------------------------------------------------------------
 def _files(monkeypatch, bodies: dict[str, bytes], bad: str = "") -> None:  # type: ignore[no-untyped-def]
     files = tuple(ModelFile(n, len(b), "0" * 64 if n == bad else hashlib.sha256(b).hexdigest()) for n, b in bodies.items())

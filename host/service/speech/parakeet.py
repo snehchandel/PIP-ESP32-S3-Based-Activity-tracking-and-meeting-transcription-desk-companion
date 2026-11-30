@@ -11,9 +11,12 @@ Picked over Whisper large-v3-turbo and Qwen3-ASR-1.7B on far-field meeting audio
   onnxruntime-gpu's CUDA provider when the CUDA 12 DLLs load (149x real time on an RTX 3070 vs 15x on the CPU),
   else on the CPU; a GPU failure mid-meeting reloads the model on the CPU and carries on.
 * The user's vocabulary steers recognition by phrase boosting (speech/boost.py).
-* Long recordings are cut by the Silero VAD faster-whisper ships (0.5 s pauses, chunks of at most 30 s), every
-  chunk is transcribed with token times and split into sentences, so a line roughly follows a turn - what the
-  speaker detection and the transcript view expect (same (start, end, text) lines as Whisper).
+* Long recordings are cut by the Silero VAD faster-whisper ships, at a lower threshold than its default so soft,
+  distant speech is kept; speech pieces less than 2 s apart are joined into chunks of up to 20 s (pause included)
+  and every chunk gets 0.25 s of audio either side. Parakeet needs that context: on a real far-field meeting the
+  old 0.5-s-pause pieces (~3 s each) lost 15-30 % of the words and garbled many more. Every chunk is transcribed
+  with token times and split into sentences, so a line roughly follows a turn - what the speaker detection and
+  the transcript view expect (same (start, end, text) lines as Whisper).
 * Same interface as speech.stt.SpeechToText for the meeting worker (transcribe_segments / unload / status /
   vocabulary). If the model cannot be fetched or loaded, the meeting is transcribed with Whisper instead.
 """
@@ -41,7 +44,12 @@ NAME = "parakeet-tdt-0.6b-v3"
 REPO = "istupakov/parakeet-tdt-0.6b-v3-onnx"
 REVISION = "8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce"
 SR = 16000
-MAX_CHUNK_S = 30.0       # VAD chunks are cut at this length (Parakeet handles more; shorter lines suit speakers)
+VAD_THRESHOLD = 0.35     # Silero's default 0.5 drops soft, distant speech
+MAX_SPAN_S = 30.0        # the VAD cuts a speech piece at this length
+JOIN_GAP_S = 2.0         # speech pieces closer than this are transcribed together...
+MAX_CHUNK_S = 20.0       # ...up to this length (more context, still lines that follow turns)
+PAD_S = 0.25             # audio added either side of a chunk (a word starting right at the edge)
+PAUSE_S = 0.9            # a new line also starts where the next token begins this long after the last (a turn)
 MIN_SENTENCE_S = 1.5     # a sentence shorter than this stays with the next one (voiceprints need some audio)
 BATCH = 4                # VAD chunks per encoder run
 
@@ -73,7 +81,9 @@ def join_tokens(tokens: list[str]) -> str:
 
 
 def split_sentences(tokens: list[str], stamps: list[float], start_s: float, end_s: float) -> list[tuple[float, float, str]]:
-    """Token pieces with start times (seconds into a chunk starting at start_s) -> sentence lines in meeting time."""
+    """Token pieces with start times (seconds into a chunk starting at start_s) -> sentence lines in meeting time.
+    A line ends at a sentence end (once it is MIN_SENTENCE_S long) or at a pause of PAUSE_S between tokens, where
+    speakers usually take turns - a chunk can hold several turns."""
     out: list[tuple[float, float, str]] = []
     cur: list[str] = []
     first = 0.0
@@ -82,13 +92,33 @@ def split_sentences(tokens: list[str], stamps: list[float], start_s: float, end_
             first = t
         cur.append(tok)
         nxt = stamps[i + 1] if i + 1 < len(stamps) else None
-        if nxt is not None and tok.rstrip().endswith((".", "?", "!")) and nxt - first >= MIN_SENTENCE_S:
+        sentence = tok.rstrip().endswith((".", "?", "!")) and nxt is not None and nxt - first >= MIN_SENTENCE_S
+        if nxt is not None and (sentence or nxt - t >= PAUSE_S):
             text = join_tokens(cur)
             if text:
                 out.append((round(start_s + first, 2), round(start_s + min(nxt, t + 0.6), 2), text))
             cur = []
     if cur and (text := join_tokens(cur)):
         out.append((round(start_s + first, 2), round(end_s, 2), text))
+    return out
+
+
+def join_spans(spans: list[tuple[int, int]], total: int) -> list[tuple[int, int]]:
+    """VAD speech pieces (sample ranges) -> the chunks Parakeet hears: pieces less than JOIN_GAP_S apart joined (the
+    pause in between included) up to MAX_CHUNK_S, then PAD_S added either side, never past the audio or into the
+    next chunk. A piece longer than MAX_CHUNK_S stays one chunk."""
+    gap, most, pad = int(JOIN_GAP_S * SR), int(MAX_CHUNK_S * SR), int(PAD_S * SR)
+    joined: list[list[int]] = []
+    for a, b in spans:
+        if joined and a - joined[-1][1] <= gap and b - joined[-1][0] <= most:
+            joined[-1][1] = b
+        else:
+            joined.append([a, b])
+    out: list[tuple[int, int]] = []
+    for i, (a, b) in enumerate(joined):
+        lo = max(0, a - pad, out[-1][1] if out else 0)
+        hi = min(total, b + pad, joined[i + 1][0] if i + 1 < len(joined) else total)
+        out.append((lo, hi))
     return out
 
 
@@ -251,14 +281,15 @@ class ParakeetSTT:
             from faster_whisper.vad import VadOptions, get_speech_timestamps
 
             self._set_boost()
-            spans = get_speech_timestamps(audio, VadOptions(min_silence_duration_ms=500,
-                                                            max_speech_duration_s=MAX_CHUNK_S, speech_pad_ms=200))
+            spans = get_speech_timestamps(audio, VadOptions(threshold=VAD_THRESHOLD, min_silence_duration_ms=500,
+                                                            max_speech_duration_s=MAX_SPAN_S, speech_pad_ms=200))
+            chunks = join_spans([(s["start"], s["end"]) for s in spans], len(audio))
             out: list[tuple[float, float, str]] = []
-            for i in range(0, len(spans), BATCH):
-                part = spans[i:i + BATCH]
-                results = self._recognize([audio[s["start"]:s["end"]] for s in part])
-                for s, r in zip(part, results, strict=True):
-                    t0, t1 = s["start"] / SR, s["end"] / SR
+            for i in range(0, len(chunks), BATCH):
+                part = chunks[i:i + BATCH]
+                results = self._recognize([audio[a:b] for a, b in part])
+                for (a, b), r in zip(part, results, strict=True):
+                    t0, t1 = a / SR, b / SR
                     if r.tokens and r.timestamps:
                         out += split_sentences(list(r.tokens), list(r.timestamps), t0, t1)
                     if on_segment:
