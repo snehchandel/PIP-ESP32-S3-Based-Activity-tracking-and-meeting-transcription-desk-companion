@@ -5,7 +5,11 @@
 2. No hit -> "not found" without calling any model (the cheapest answer is the one never asked).
 3. Context: for each hit, the turn plus the turns around it, grouped by meeting with its one-paragraph summary,
    capped at ~6,000 characters (~1,500 tokens) - versus ~15k tokens for a single hour of transcript.
-4. One model call (local by default, Kimi on request) answers with [Meeting @ mm:ss] citations."""
+4. One model call (local by default, Kimi on request) answers with [Meeting @ mm:ss] citations.
+
+One meeting (the meeting open in the app): its notes plus its whole transcript when that fits the model's context
+(an hour is ~12k tokens), otherwise its notes plus the passages that match. Questions like "what were the
+takeaways?" share no words with the answer, so a single meeting is never answered from keyword hits alone."""
 from __future__ import annotations
 
 import re
@@ -28,6 +32,13 @@ ASK_PROMPT = """You answer questions about the user's meetings using ONLY the ex
 with its meeting and time). Cite every fact as [Meeting title @ mm:ss] (or [Meeting title] for summary lines).
 If the excerpts do not contain the answer, say so in one sentence - never guess. Be brief: at most 6 sentences
 or a short list. Plain text, no markdown headings."""
+
+ONE_PROMPT = """You answer questions about ONE meeting using ONLY its notes and transcript below (transcript lines
+are "[mm:ss] Speaker: words"). Cite facts from the transcript as [mm:ss]. If the meeting does not contain the
+answer, say so in one sentence - never guess. Be brief: at most 6 sentences or a short list, unless the question
+asks for more (a full list, a recap). Plain text, no markdown headings."""
+
+ONE_TRANSCRIPT_CHARS = 52000  # ~12.4k tokens: with the notes and the answer it fits a 16k local context
 
 TextLLM = Callable[[str, str], str]  # (system, user) -> answer
 
@@ -111,3 +122,71 @@ def ask(repo: MeetingRepo, llm: TextLLM, question: str, meeting_id: str | None =
     context, sources = build_context(repo, hits)
     answer = llm(ASK_PROMPT, f"Question: {question}\n\nExcerpts:\n{context}")
     return {"answer": answer, "sources": sources, "context_chars": len(context)}
+
+
+def _bullets(items: list[Any]) -> str:
+    return "\n".join(f"- {x}" for x in items)
+
+
+def notes_block(m: dict[str, Any]) -> str:
+    """The meeting's notes as plain text: outcome, summary, key points, decisions, action items, template sections."""
+    sm = m.get("summary") or {}
+    parts = [f"Meeting: {m['title']}"]
+    for key, label in (("outcome", "Outcome"), ("summary", "Summary")):
+        if sm.get(key):
+            parts.append(f"{label}: {sm[key]}")
+    for key, label in (("key_points", "Key points"), ("decisions", "Decisions")):
+        if sm.get(key):
+            parts.append(f"{label}:\n{_bullets(sm[key])}")
+    actions = [f"{a.get('task')}" + (f" (owner: {a['owner']})" if a.get("owner") else "")
+               for a in sm.get("action_items") or [] if isinstance(a, dict)]
+    if actions:
+        parts.append(f"Action items:\n{_bullets(actions)}")
+    for sec in sm.get("sections") or []:
+        c = sec.get("content")
+        parts.append(f"{sec.get('title')}:\n" + (_bullets(c) if isinstance(c, list) else str(c)))
+    return "\n\n".join(parts)
+
+
+def _cited(answer: str) -> list[float]:
+    """The [mm:ss] / [h:mm:ss] times an answer cites, in order, once each."""
+    out: list[float] = []
+    for at in re.findall(r"\[(\d{1,2}:\d{2}(?::\d{2})?)\]", answer):
+        b = [int(x) for x in at.split(":")]
+        sec = float(b[0] * 3600 + b[1] * 60 + b[2] if len(b) == 3 else b[0] * 60 + b[1])
+        if sec not in out:
+            out.append(sec)
+    return out
+
+
+def ask_one(repo: MeetingRepo, llm: TextLLM, question: str, meeting_id: str,
+            transcript_chars: int = ONE_TRANSCRIPT_CHARS) -> dict[str, Any]:
+    """A question about one meeting: its notes + the whole transcript, or the matching passages when it is long."""
+    m = repo.get(meeting_id)
+    if m is None:
+        raise RuntimeError("meeting not found")
+    names = {sp["key"]: sp["name"] for sp in m["speakers"]}
+    turns = speaker_turns(repo.segments(meeting_id), names)
+    start = _local(m.get("started_at"), m.get("timezone") or "UTC")
+    date = start.strftime("%Y-%m-%d %H:%M") if start else ""
+    if not turns and not m.get("summary"):
+        return {"answer": "This meeting has no transcript or notes yet.", "sources": [], "context_chars": 0}
+    full = "\n".join(f"[{clock(t)}] {n}: {x}" for n, t, x in turns)
+    whole = len(full) <= transcript_chars
+    if whole:
+        body = full
+    else:  # too long for one call: the passages that match, each with its neighbours
+        hits = search(repo, question, limit=MAX_HITS * 2, meeting_id=meeting_id)
+        body = build_context(repo, hits, budget=transcript_chars)[0] if hits else ""
+    context = (notes_block(m) + "\n\nTranscript" + ("" if whole else " (excerpts)") + ":\n"
+               + (body or "(no matching lines)"))
+    answer = llm(ONE_PROMPT, f"Question: {question}\n\n{context}")
+    # the times the answer cites become its sources (buttons that jump the player there)
+    sources = [{"meeting_id": meeting_id, "title": m["title"], "date": date, "kind": "turn", "start_s": s,
+                "at": clock(s)} for s in _cited(answer)[:12]]
+    if not sources:
+        sources = [{"meeting_id": meeting_id, "title": m["title"], "date": date, "kind": "summary",
+                    "start_s": None, "at": ""}]
+    return {"answer": answer, "sources": sources, "context_chars": len(context), "whole_transcript": whole}
+
+

@@ -149,7 +149,9 @@ host**.
   day. **Archive** keeps a meeting but leaves it out of search, questions, action items and the calendar (Restore
   brings it back); archived meetings are listed at the bottom.
   **Ask your meetings** (top of the page) answers questions across every meeting — *"Who is sending the Q3 budget?"*
-  — with links to where it was said; **Find** just lists the matching lines (no AI at all).
+  — with links to where it was said; **Find** just lists the matching lines (no AI at all). The switch above the box
+  picks where: **All meetings**, or **This meeting** (the one open on the right) - then Ask reads that meeting's notes
+  and its whole transcript, so broad questions like *"What were the takeaways?"* work too.
   **Graph** (the tab beside **List**) draws your meetings like Obsidian's graph view: each meeting is a dark dot
   (dashed while it is still being transcribed), its summary an orange diamond beside it, people green rings and
   topics violet dots — a person or topic shared by several meetings links them. A dashed line from a summary to a
@@ -181,7 +183,7 @@ host**.
 
 ## 5a. Recording meetings — with PIP, this PC or your phone
 Open **Meetings** (left sidebar). The meetings list on the left has **New recording**, an import button (or drop a file
-anywhere on the page), and a search box that finds words in every meeting or, with **Ask**, answers a question.
+anywhere on the page), and a search box that finds words or, with **Ask**, answers a question - in all meetings or only the open one.
 **New recording** offers three ways in (*PIP* only appears once a PIP was connected):
 - **Start on this PC** records with the Windows default microphone and, ticked by default, **what this PC plays** —
   the other people on a Teams, Zoom or Meet call. *Microphone & options* picks another microphone (a headset, a USB

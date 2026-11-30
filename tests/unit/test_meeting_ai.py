@@ -11,6 +11,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 from service.config import Settings
 from service.main import create_app
+from service.meetings import ask as ask_mod
 from service.meetings import summarize as summ
 from service.meetings.local_ai import LocalAI
 from service.meetings.obsidian import MARK, ObsidianVault, safe_name
@@ -237,6 +238,25 @@ def test_search_and_questions_use_only_the_matching_passages(manager, tmp_path) 
     assert out["sources"][0]["meeting_id"] == budget and out["engine"] == "local/test" and "[Budget chat" in out["answer"]
     n = len(llm.calls)
     assert "couldn't find" in svc.ask("What about the zebra migration?")["answer"] and len(llm.calls) == n  # no call
+
+
+def test_a_question_about_one_meeting_reads_its_whole_transcript(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    llm = ScriptedLLM()
+    svc = _service(manager, tmp_path, llm)
+    budget = _meeting(svc, "Budget chat", [("Ana", "Hello everyone."), ("Sam", "I'll send the Q3 budget by Friday."),
+                                           ("Ana", "Great, thanks.")])
+    garden = _meeting(svc, "Garden club", [("Bo", "The tomatoes need more sun this year.")] * 3)
+    for mid in (budget, garden):
+        svc.touched(mid)
+    # no word of the question is in the meeting: answered anyway, from that meeting only
+    out = svc.ask("What were the takeaways?", meeting_id=garden)
+    prompt = llm.calls[-1][1]
+    assert "tomatoes need more sun" in prompt and "budget" not in prompt.lower()
+    assert out["whole_transcript"] is True and {s["meeting_id"] for s in out["sources"]} == {garden}
+    # a transcript too long for one call: the matching passages only
+    out = ask_mod.ask_one(svc.repo, lambda s, u: "Sam sends it [00:03].", "Who sends the budget?", budget,
+                          transcript_chars=10)
+    assert out["whole_transcript"] is False and out["sources"][0]["at"] == "00:03"
 
 
 # ---- end to end over HTTP with a fake Ollama --------------------------------------------------------------

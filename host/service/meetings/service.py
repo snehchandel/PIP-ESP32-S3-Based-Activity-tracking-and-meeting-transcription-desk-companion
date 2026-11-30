@@ -1037,21 +1037,31 @@ class MeetingService:
         return ask_mod.search(self.repo, q, limit, meeting_id)
 
     def ask(self, question: str, engine: str = "local", meeting_id: str | None = None) -> dict[str, Any]:
-        """Answer from the passages that match (see ask.py). Local AI by default; Kimi when asked."""
+        """Answer from the passages that match (see ask.py); with `meeting_id`, from that meeting's notes and
+        transcript. Local AI by default; Kimi when asked."""
         if engine == "kimi":
             if self.summarizer is None:
                 raise RuntimeError("no AI configured")
             planner = self.summarizer()
-            out = ask_mod.ask(self.repo, lambda sys, user: planner.chat_text(sys, user, "meeting_question"),
-                              question, meeting_id)
-            out["engine"] = str(getattr(planner, "model", "kimi"))
-            return out
-        if self.local_ai is None:
-            raise RuntimeError("local AI is not set up")
-        local = self.local_ai
-        out = ask_mod.ask(self.repo, lambda sys, user: local.chat_text(sys, user, "meeting_question"), question,
-                          meeting_id)
-        out["engine"] = local.engine
+
+            def llm(sys: str, user: str) -> str:
+                return str(planner.chat_text(sys, user, "meeting_question"))
+            name = str(getattr(planner, "model", "kimi"))
+        else:
+            if self.local_ai is None:
+                raise RuntimeError("local AI is not set up")
+            local = self.local_ai
+
+            def llm(sys: str, user: str) -> str:
+                from .summarize import CTX_MAX, est_tokens
+
+                need = est_tokens(sys + user) + 900  # + the answer
+                return str(local.chat_text(sys, user, "meeting_question", max_out=800,
+                                           num_ctx=min(CTX_MAX, max(8192, (need + 1023) // 1024 * 1024))))
+            name = local.engine
+        out = (ask_mod.ask_one(self.repo, llm, question, meeting_id) if meeting_id
+               else ask_mod.ask(self.repo, llm, question))
+        out["engine"] = name
         return out
 
     def action_items(self, include_archived: bool = False) -> list[dict[str, Any]]:

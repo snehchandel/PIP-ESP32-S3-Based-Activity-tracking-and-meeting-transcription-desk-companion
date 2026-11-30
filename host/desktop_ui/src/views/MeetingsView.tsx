@@ -26,32 +26,49 @@ function dayLabel(iso: string): string {
   return days === 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : d.toLocaleDateString([], { month: "long", year: "numeric" });
 }
 
-function FindBox({ onOpen }: { onOpen: (id: string, at?: number) => void }) {
+/* Find (exact words, no AI) or Ask (an answer with sources) - across every meeting, or only in the meeting that is
+   open on the right ("This meeting": the answer reads that meeting's notes and whole transcript). */
+function FindBox({ onOpen, current }: { onOpen: (id: string, at?: number) => void; current: MeetingListItem | null }) {
   const { run } = useLive();
   const [q, setQ] = useState("");
+  const [scope, setScope] = useState<"all" | "one">("all");
   const [busy, setBusy] = useState<"" | "find" | "local" | "kimi">("");
-  const [hits, setHits] = useState<MeetingHit[] | null>(null);
-  const [answer, setAnswer] = useState<MeetingAnswer | null>(null);
+  const one = scope === "one" && current !== null;
+  const mid = one ? current.id : undefined;
+  const key = mid ?? "all";
+  // results belong to the scope (and meeting) they were asked in: switching hides them
+  const [res, setRes] = useState<{ key: string; hits: MeetingHit[] | null; answer: MeetingAnswer | null } | null>(null);
+  const hits = res?.key === key ? res.hits : null;
+  const answer = res?.key === key ? res.answer : null;
   const ok = q.trim().length >= 2;
   const go = async (kind: "find" | "local" | "kimi") => {
     if (!ok) return;
     setBusy(kind);
     if (kind === "find") {
-      const r = await run(() => api.searchMeetings(q.trim()));
-      if (r) { setHits(r.hits); setAnswer(null); }
+      const r = await run(() => api.searchMeetings(q.trim(), mid));
+      if (r) setRes({ key, hits: r.hits, answer: null });
     } else {
-      const r = await run(() => api.askMeetings(q.trim(), kind));
-      if (r) { setAnswer(r); setHits(null); }
+      const r = await run(() => api.askMeetings(q.trim(), kind, mid));
+      if (r) setRes({ key, hits: null, answer: r });
     }
     setBusy("");
   };
-  const clear = () => { setQ(""); setHits(null); setAnswer(null); };
+  const clear = () => { setQ(""); setRes(null); };
+  const where = one ? "this meeting" : "all meetings";
   return (
     <div className="space-y-2">
+      <div role="radiogroup" aria-label="Where to search" className="flex rounded-full border border-line bg-white p-0.5 text-xs">
+        {([["all", "All meetings"], ["one", "This meeting"]] as const).map(([k, label]) => (
+          <button key={k} role="radio" aria-checked={scope === k} disabled={k === "one" && !current}
+            title={k === "one" ? (current ? `Only in “${current.title}”` : "Open a meeting first") : "Every meeting you recorded"}
+            onClick={() => setScope(k)}
+            className={cn("flex-1 rounded-full px-2 py-1 font-semibold disabled:opacity-40",
+              scope === k ? "bg-ink text-paper" : "text-muted hover:bg-paper-2")}>{label}</button>))}
+      </div>
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-        <Input aria-label="Search all meetings or ask a question" className="h-9 pl-8 pr-7 text-sm" value={q}
-          placeholder="Search or ask…" onChange={(e) => setQ(e.target.value)}
+        <Input aria-label={`Search ${where} or ask a question`} className="h-9 pl-8 pr-7 text-sm" value={q}
+          placeholder={one ? `Search or ask about this meeting…` : "Search or ask all meetings…"} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void go("find"); if (e.key === "Escape") clear(); }} />
         {q && <button aria-label="Clear the search" onClick={clear} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-paper-2">
           <X size={13} /></button>}
@@ -59,7 +76,7 @@ function FindBox({ onOpen }: { onOpen: (id: string, at?: number) => void }) {
       {ok && <div className="flex flex-wrap gap-1">
         <Button size="sm" disabled={busy !== ""} onClick={() => void go("find")}>
           {busy === "find" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Search size={12} aria-hidden />} Find</Button>
-        <Button size="sm" variant="primary" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("local")} title="Answer it from your meetings, on this PC">
+        <Button size="sm" variant="primary" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("local")} title={`Answer it from ${where}, on this PC`}>
           {busy === "local" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Cpu size={12} aria-hidden />} Ask</Button>
         <Button size="sm" variant="ghost" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("kimi")} title="Ask Kimi instead (uses your AI budget)">
           {busy === "kimi" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Sparkles size={12} aria-hidden />} Kimi</Button>
@@ -70,7 +87,7 @@ function FindBox({ onOpen }: { onOpen: (id: string, at?: number) => void }) {
           <button key={i} className="rounded-full border border-line px-2 py-0.5 text-xs hover:bg-paper-2" onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>
             {s.title}{s.at && ` @ ${s.at}`}</button>))}</div>}
         <p className="text-xs text-muted">Answered by {answer.engine.startsWith("local/") ? "this PC" : answer.engine}.</p></div>}
-      {hits && (hits.length === 0 ? <p className="text-sm text-muted">Nothing found.</p> : (
+      {hits && (hits.length === 0 ? <p className="text-sm text-muted">Nothing found in {where}.</p> : (
         <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-xl border border-line bg-white p-1">
           {hits.map((h, i) => (
             <li key={i}><button className="w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-paper-2/70" onClick={() => onOpen(h.meeting_id, h.start_s)}>
@@ -176,7 +193,7 @@ export default function MeetingsView() {
           <Button size="icon" disabled={!!importing} onClick={() => input.current?.click()} title="Import a recording (or drop a file on this page)" aria-label="Import a recording">
             {importing ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Upload size={15} aria-hidden />}</Button>
         </div>
-        <FindBox onOpen={open} />
+        <FindBox onOpen={open} current={all.find((m) => m.id === sel) ?? null} />
         <nav aria-label="All meetings" className="min-h-0 flex-1 overflow-y-auto pr-1">
           {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
             <div key={g} className="mb-2">
