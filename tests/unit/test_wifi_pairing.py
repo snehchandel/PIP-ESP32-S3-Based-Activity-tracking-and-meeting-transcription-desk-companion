@@ -27,7 +27,7 @@ def test_pairing_gives_the_token_and_uses_all_four_frames() -> None:
     token = os.urandom(32)
     dev = PairingPip(CODE, token)
     got = pair("127.0.0.1", "abcd-efgh-jk23", port=dev.port)
-    assert got.token == token and got.mac == "a0:b1:c2:d3:e4:f5"
+    assert got.token == token and got.mac == "a0:b1:c2:d3:e4:f5"  # private-ok: made-up MAC
     assert dev.seen == [FrameType.PAIR_REQUEST, FrameType.PAIR_CONFIRM]  # + PAIR_CHALLENGE / PAIR_RESULT sent by PIP
     with pytest.raises(PairError, match="isn't showing a pairing code"):  # one pairing per code
         pair("127.0.0.1", CODE, port=dev.port)

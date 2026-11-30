@@ -56,6 +56,9 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 7. **Keep `APP_FW_VERSION` (firmware/main/app_controller.h) and `PROJECT_VER` (firmware/CMakeLists.txt) equal**;
    bump both for every firmware you ship so the app can tell builds apart.
 8. No per-file line limit (ADR-012). Match the surrounding style instead.
+9. **The repository is public: no personal data.** `git config core.hooksPath .githooks` must be set (pre-commit +
+   pre-push run `tools/check_private.py`). Never bypass it with `--no-verify`; if it blocks, remove the data or ask
+   the user. Examples, tests and ADRs use fictional people and tasks, never words from the user's meetings or tasks.
 
 ---
 

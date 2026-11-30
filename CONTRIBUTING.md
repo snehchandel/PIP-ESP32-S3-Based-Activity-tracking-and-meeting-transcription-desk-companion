@@ -52,6 +52,13 @@ python -m venv .venv; .\.venv\Scripts\pip install -r host/requirements.txt
 cd host/desktop_ui; npm install; npm run build; cd ../..
 ```
 
+Turn on the repository's git hooks once per clone. Before every commit and push they check for personal data (see
+section 3):
+
+```powershell
+git config core.hooksPath .githooks
+```
+
 Start the host service with a console (auto-reload while you edit Python):
 
 ```powershell
@@ -95,6 +102,13 @@ It uses made-up demo data on a throw-away folder.
 - Keep user-facing text short and plain; the app is written for people who are easily overwhelmed.
 - **Never** put personal data in the repository: no real recordings, transcripts, names, device captures, MAC
   addresses or network names. Use fictional examples (Alex, Sam, Priya, Northwind…).
+- The **personal data check** (`tools/check_private.py`, run by the `.githooks` pre-commit and pre-push hooks) blocks
+  added lines that contain names of people from your meetings, 6+ words you said in a meeting or voice command, your
+  task/meeting titles, PIP's Wi-Fi name and IP, your weather town, your PC's user folder, e-mail and MAC addresses,
+  and key-like strings; plus recordings, databases and images outside the simulator folders. It reads the lists
+  from your own `data/` folder at run time and never stores them. A line that is really fine can carry
+  `private-ok`; an image you have checked: `$env:PIP_IMAGES_REVIEWED="1"` for that commit. Audit the whole tree with
+  `.venv\Scripts\python tools\check_private.py --all`.
 - Database changes: add a new numbered file in `host/service/storage/migrations/`; never edit an applied one.
 
 ## 4. Adding a speech-to-text engine

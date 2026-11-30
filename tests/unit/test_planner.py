@@ -14,7 +14,7 @@ P = LocalRulePlanner("America/Toronto")
 CASES = [  # text, intent, active-task substring, n_parked, scheduled kinds, needs_confirmation
     ("Finish Q3 report, also remind me to call dentist, and set alarm for 3pm", "CREATE_TASK", "q3 report", 1,
      ["ALARM"], False),
-    ("I need to clean the kitchen. Oh and email Sarah later", "CREATE_TASK", "kitchen", 1, [], False),
+    ("I need to clean the kitchen. Oh and email Priya later", "CREATE_TASK", "kitchen", 1, [], False),
     ("remind me to take meds at 9pm", "ADD_REMINDER", None, 0, ["REMINDER"], False),
     ("set an alarm for 7:30am tomorrow", "ADD_ALARM", None, 0, ["ALARM"], False),
     ("wake me up at 6", "ADD_ALARM", None, 0, ["ALARM"], False),

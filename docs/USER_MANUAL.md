@@ -455,7 +455,7 @@ recognition, meetings and alarms, and serves the Companion app at **http://127.0
 **PIP Companion** tray app. PIP keeps working on its own while the host is off (see 7), but voice, planning,
 meetings and spoken alarms need it.
 
-Terminal commands below are for **PowerShell**, run from the PIP folder (e.g. `C:\claudecodefolder\PIP ESP`).
+Terminal commands below are for **PowerShell**, run from the PIP folder (where you cloned or unpacked it).
 
 ### Start it
 - **Normal:** double-click **PIP Companion** (Desktop or Start menu). The app window opens and the PIP icon appears

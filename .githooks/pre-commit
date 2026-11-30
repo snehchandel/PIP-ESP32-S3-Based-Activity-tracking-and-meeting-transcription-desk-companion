@@ -1,0 +1,8 @@
+#!/bin/sh
+# Blocks personal data (names, your own words, device/network identifiers, recordings, real screenshots) from a
+# commit. See tools/check_private.py. Turned on per clone with: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+PY=.venv/Scripts/python.exe
+[ -x "$PY" ] || PY=.venv/bin/python
+[ -x "$PY" ] || PY=python
+exec "$PY" tools/check_private.py --staged
