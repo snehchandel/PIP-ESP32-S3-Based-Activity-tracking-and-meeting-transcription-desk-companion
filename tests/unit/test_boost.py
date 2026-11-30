@@ -85,6 +85,23 @@ def test_boosted_loop_spells_the_phrase_and_keeps_durations() -> None:
     assert times == sorted(times)
 
 
+def test_installed_boost_does_not_keep_the_model_alive() -> None:
+    """BUG-020: a closure over the model made a cycle, so unload() left ~3 GB on the GPU until a full gc pass and
+    the local AI could not load for the summary."""
+    import gc
+    import weakref
+
+    asr = _FakeTdt([])
+    boost.install(asr)
+    ref = weakref.ref(asr)
+    gc.disable()
+    try:
+        del asr
+        assert ref() is None  # freed by reference counting alone
+    finally:
+        gc.enable()
+
+
 def test_a_gpu_failure_reloads_parakeet_on_the_cpu(tmp_path) -> None:  # type: ignore[no-untyped-def]
     loads: list[bool] = []
 

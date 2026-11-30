@@ -19,6 +19,7 @@ Picked over Whisper large-v3-turbo and Qwen3-ASR-1.7B on far-field meeting audio
 """
 from __future__ import annotations
 
+import gc
 import hashlib
 import logging
 import re
@@ -290,6 +291,7 @@ class ParakeetSTT:
         with self._lock:
             self._model = None
             self.allow_gpu = True
+            gc.collect()  # onnxruntime returns the GPU memory only when the sessions are really gone
         fb = self.fallback() if self.using_fallback else None
         if fb is not None:
             fb.unload()

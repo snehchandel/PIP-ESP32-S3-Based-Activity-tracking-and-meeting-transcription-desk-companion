@@ -211,7 +211,7 @@ the right: **Generate note** writes it with the AI chosen next to it (*On this P
 them into tasks or reminders. Keys: **Space** play/pause, **J / L** back / ahead 5 s, **/** search, **N** next match.
 Archive, delete and the graph are under **⋯**.
 - **Template** shows the summary as *PIP standard* or as a stand-up, 1:1, project sync, retrospective,
-  client call, brainstorm or lecture — or your own format (**Settings → Summary formats → New format**: name the
+  client call, brainstorm, webinar or lecture — or your own format (**Settings → Summary formats → New format**: name the
   sections and say what goes in each). Switching only rewrites the summary's sections (under a minute on this PC);
   action items and the calendar stay as they are. **Make again** makes the whole summary again, on this PC or with
   Kimi.

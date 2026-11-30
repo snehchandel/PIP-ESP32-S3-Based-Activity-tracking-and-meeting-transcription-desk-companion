@@ -76,6 +76,18 @@ BUILTIN: list[Template] = [
        ("Ideas", "Every distinct idea, grouped by theme, one line each with who suggested it.", "list"),
        ("Favourites", "The ideas the group was most positive about, and why.", "list"),
        ("Open questions", "Questions left open or to research.", "list")),
+    _t("webinar", "Webinar or presentation", "A talk or product demo you watched: what was shown, the key claims, "
+       "audience questions and what to do with it.",
+       ("Overview", "Who presented, what was presented (product, topic or announcement) and for whom, in 2-4 "
+                    "sentences.", "paragraph"),
+       ("Main points", "The main points in the order they were presented, each with its [mm:ss] time.", "list"),
+       ("Features and demos", "Each feature, tool or workflow that was shown or demoed, with what it does. Empty if "
+                              "nothing was shown.", "list"),
+       ("Numbers and claims", "Figures, results, dates, prices and promises the presenters stated, as they said "
+                              "them.", "list"),
+       ("Audience questions", "Questions from the audience or chat (Q&A), each with the answer given. Empty if there "
+                              "was no Q&A.", "list"),
+       ("Takeaways for us", "What the listener should remember, try, follow up on or ask about afterwards.", "list")),
     _t("lecture", "Lecture or class", "Study notes: main ideas, definitions, examples and what to review.",
        ("Main ideas", "The main ideas in the order they were taught.", "list"),
        ("Terms and definitions", "Each term that was defined, with its definition.", "list"),

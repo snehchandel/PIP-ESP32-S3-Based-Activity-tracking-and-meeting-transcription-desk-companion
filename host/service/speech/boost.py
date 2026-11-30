@@ -11,6 +11,7 @@ spellings in pieces (fewest pieces, greedy longest match), as written and with a
 """
 from __future__ import annotations
 
+import weakref
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -151,4 +152,6 @@ def boosted_decoding(asr: Any, encoder_out: np.ndarray, encoder_out_lens: np.nda
 def install(asr: Any) -> None:
     """Route an onnx-asr transducer model's decoding through boosted_decoding (no tree = unchanged decoding)."""
     asr.pip_boost = None
-    asr._decoding = lambda out, lens, **kw: boosted_decoding(asr, out, lens, **kw)
+    ref = weakref.ref(asr)  # a closure over asr itself would be a cycle: the model (and its ~3 GB of GPU memory)
+    # would then outlive unload() until Python's rare full garbage collection - the local AI found no room (BUG-020)
+    asr._decoding = lambda out, lens, **kw: boosted_decoding(ref(), out, lens, **kw)

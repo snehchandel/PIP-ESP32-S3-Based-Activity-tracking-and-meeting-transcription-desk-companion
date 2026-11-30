@@ -29,7 +29,7 @@ def test_builtins_include_pip_standard_and_are_valid(tmp_path) -> None:  # type:
     t = tpl.Templates(tmp_path / "templates")
     ids = [x.id for x in t.all()]
     assert ids[0] == "pip" and {"standup", "one_on_one", "project_sync", "retro", "client_call", "brainstorm",
-                                "lecture"} <= set(ids)
+                                "webinar", "lecture"} <= set(ids)
     assert t.get(None).id == "pip" and t.get("nope").id == "pip"
     for x in t.all()[1:]:
         assert x.sections and all(s.format in tpl.FORMATS for s in x.sections)
