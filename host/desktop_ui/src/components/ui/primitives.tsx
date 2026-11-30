@@ -36,7 +36,7 @@ export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>
   return <input className={cn(field, "h-10", className)} {...p} />;
 }
 
-export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
   return <textarea className={cn(field, "min-h-24 resize-y leading-relaxed", className)} {...p} />;
 }
 

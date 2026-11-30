@@ -39,8 +39,39 @@ answer, say so in one sentence - never guess. Be brief: at most 6 sentences or a
 asks for more (a full list, a recap). Plain text, no markdown headings."""
 
 ONE_TRANSCRIPT_CHARS = 52000  # ~12.4k tokens: with the notes and the answer it fits a 16k local context
+HISTORY_TURNS = 4             # earlier questions + answers sent with a follow-up
+HISTORY_ANSWER_CHARS = 900    # each earlier answer, cut
 
 TextLLM = Callable[[str, str], str]  # (system, user) -> answer
+History = list[dict[str, str]]       # [{"question": ..., "answer": ...}, ...] oldest first
+
+
+def history_block(history: History | None) -> str:
+    """Earlier turns of the conversation, so a follow-up ("who owns that?") can be understood. Empty if none."""
+    turns = [h for h in (history or []) if str(h.get("question") or "").strip()][-HISTORY_TURNS:]
+    if not turns:
+        return ""
+    lines = ["Earlier in this conversation (use it to understand follow-up questions; facts still come only from "
+             "the material below):"]
+    for h in turns:
+        lines.append(f"Q: {' '.join(str(h['question']).split())[:300]}")
+        lines.append(f"A: {' '.join(str(h.get('answer') or '').split())[:HISTORY_ANSWER_CHARS]}")
+    return "\n".join(lines) + "\n\n"
+
+
+def _merged_hits(repo: MeetingRepo, question: str, history: History | None,
+                 meeting_id: str | None) -> list[dict[str, Any]]:
+    """Passages for the question, then for the last earlier questions (a follow-up rarely repeats the topic)."""
+    asked = [question] + [str(h.get("question") or "") for h in reversed((history or [])[-2:])]
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[Any, ...]] = set()
+    for i, q in enumerate(asked):
+        for h in search(repo, q, limit=MAX_HITS * 2 if i == 0 else MAX_HITS // 2, meeting_id=meeting_id):
+            key = (h["meeting_id"], h["kind"], h["start_s"])
+            if key not in seen:
+                seen.add(key)
+                out.append(h)
+    return out
 
 
 def fts_query(question: str, any_word: bool = False) -> str:
@@ -116,12 +147,13 @@ def build_context(repo: MeetingRepo, hits: list[dict[str, Any]], budget: int = C
     return "\n\n".join(blocks), uniq[:12]
 
 
-def ask(repo: MeetingRepo, llm: TextLLM, question: str, meeting_id: str | None = None) -> dict[str, Any]:
-    hits = search(repo, question, limit=MAX_HITS * 2, meeting_id=meeting_id)
+def ask(repo: MeetingRepo, llm: TextLLM, question: str, meeting_id: str | None = None,
+        history: History | None = None) -> dict[str, Any]:
+    hits = _merged_hits(repo, question, history, meeting_id)
     if not hits:
         return {"answer": "I couldn't find anything about that in your meetings.", "sources": [], "context_chars": 0}
     context, sources = build_context(repo, hits)
-    answer = llm(ASK_PROMPT, f"Question: {question}\n\nExcerpts:\n{context}")
+    answer = llm(ASK_PROMPT, f"{history_block(history)}Question: {question}\n\nExcerpts:\n{context}")
     return {"answer": answer, "sources": cited_sources(repo, answer, sources), "context_chars": len(context)}
 
 
@@ -193,7 +225,9 @@ def notes_block(m: dict[str, Any]) -> str:
 def _cited(answer: str) -> list[float]:
     """The [mm:ss] / [h:mm:ss] times an answer cites, in order, once each."""
     out: list[float] = []
-    for at in re.findall(r"\[(\d{1,2}:\d{2}(?::\d{2})?)\]", answer):
+    # "[12:30]" and lists like "[22:39, 29:07]"
+    groups = re.findall(r"\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[,;]\s*\d{1,2}:\d{2}(?::\d{2})?)*)\]", answer)
+    for at in (t for g in groups for t in re.split(r"\s*[,;]\s*", g)):
         b = [int(x) for x in at.split(":")]
         sec = float(b[0] * 3600 + b[1] * 60 + b[2] if len(b) == 3 else b[0] * 60 + b[1])
         if sec not in out:
@@ -202,7 +236,7 @@ def _cited(answer: str) -> list[float]:
 
 
 def ask_one(repo: MeetingRepo, llm: TextLLM, question: str, meeting_id: str,
-            transcript_chars: int = ONE_TRANSCRIPT_CHARS) -> dict[str, Any]:
+            transcript_chars: int = ONE_TRANSCRIPT_CHARS, history: History | None = None) -> dict[str, Any]:
     """A question about one meeting: its notes + the whole transcript, or the matching passages when it is long."""
     m = repo.get(meeting_id)
     if m is None:
@@ -214,15 +248,17 @@ def ask_one(repo: MeetingRepo, llm: TextLLM, question: str, meeting_id: str,
     if not turns and not m.get("summary"):
         return {"answer": "This meeting has no transcript or notes yet.", "sources": [], "context_chars": 0}
     full = "\n".join(f"[{clock(t)}] {n}: {x}" for n, t, x in turns)
-    whole = len(full) <= transcript_chars
+    earlier = history_block(history)
+    room = transcript_chars - len(earlier)  # the conversation so far takes its share of the context
+    whole = len(full) <= room
     if whole:
         body = full
     else:  # too long for one call: the passages that match, each with its neighbours
-        hits = search(repo, question, limit=MAX_HITS * 2, meeting_id=meeting_id)
-        body = build_context(repo, hits, budget=transcript_chars)[0] if hits else ""
+        hits = _merged_hits(repo, question, history, meeting_id)
+        body = build_context(repo, hits, budget=room)[0] if hits else ""
     context = (notes_block(m) + "\n\nTranscript" + ("" if whole else " (excerpts)") + ":\n"
                + (body or "(no matching lines)"))
-    answer = llm(ONE_PROMPT, f"Question: {question}\n\n{context}")
+    answer = llm(ONE_PROMPT, f"{earlier}Question: {question}\n\n{context}")
     # the times the answer cites become its sources (buttons that jump the player there)
     sources = [{"meeting_id": meeting_id, "title": m["title"], "date": date, "kind": "turn", "start_s": s,
                 "at": clock(s)} for s in _cited(answer) if s <= float(m.get("duration_s") or 0) + 1][:8]

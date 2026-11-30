@@ -1036,7 +1036,8 @@ class MeetingService:
     def search(self, q: str, meeting_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
         return ask_mod.search(self.repo, q, limit, meeting_id)
 
-    def ask(self, question: str, engine: str = "local", meeting_id: str | None = None) -> dict[str, Any]:
+    def ask(self, question: str, engine: str = "local", meeting_id: str | None = None,
+            history: list[dict[str, str]] | None = None) -> dict[str, Any]:
         """Answer from the passages that match (see ask.py); with `meeting_id`, from that meeting's notes and
         transcript. Local AI by default; Kimi when asked."""
         if engine == "kimi":
@@ -1059,8 +1060,8 @@ class MeetingService:
                 return str(local.chat_text(sys, user, "meeting_question", max_out=800,
                                            num_ctx=min(CTX_MAX, max(8192, (need + 1023) // 1024 * 1024))))
             name = local.engine
-        out = (ask_mod.ask_one(self.repo, llm, question, meeting_id) if meeting_id
-               else ask_mod.ask(self.repo, llm, question))
+        out = (ask_mod.ask_one(self.repo, llm, question, meeting_id, history=history) if meeting_id
+               else ask_mod.ask(self.repo, llm, question, history=history))
         out["engine"] = name
         return out
 

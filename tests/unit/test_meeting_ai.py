@@ -240,6 +240,26 @@ def test_search_and_questions_use_only_the_matching_passages(manager, tmp_path) 
     assert "couldn't find" in svc.ask("What about the zebra migration?")["answer"] and len(llm.calls) == n  # no call
 
 
+def test_follow_up_questions_carry_the_conversation(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    llm = ScriptedLLM()
+    svc = _service(manager, tmp_path, llm)
+    budget = _meeting(svc, "Budget chat", [("Ana", "Hello."), ("Sam", "I'll send the Q3 budget by Friday."),
+                                           ("Ana", "Thanks.")])
+    svc.touched(budget)
+    first = svc.ask("Who sends the Q3 budget?")
+    # "by when?" shares no word with the meeting: the earlier question finds the passage, the turn goes along
+    out = svc.ask("And by when?", history=[{"question": "Who sends the Q3 budget?", "answer": first["answer"]}])
+    prompt = llm.calls[-1][1]
+    assert "Q: Who sends the Q3 budget?" in prompt and "I'll send the Q3 budget by Friday." in prompt
+    assert prompt.index("Earlier in this conversation") < prompt.index("Question: And by when?")
+    assert out["sources"] and out["sources"][0]["meeting_id"] == budget
+    # one meeting: the conversation goes along too
+    svc.ask("And by when?", meeting_id=budget, history=[{"question": "Who sends it?", "answer": "Sam [00:05]."}])
+    assert "Q: Who sends it?" in llm.calls[-1][1] and "A: Sam [00:05]." in llm.calls[-1][1]
+    assert ask_mod.history_block([{"question": "", "answer": "x"}]) == ""
+    assert ask_mod._cited("a [00:05] b [22:39, 29:07] c [1:02:03] [00:05]") == [5.0, 1359.0, 1747.0, 3723.0]
+
+
 def test_answer_buttons_are_only_the_places_it_cites(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
     svc = _service(manager, tmp_path, ScriptedLLM())
     budget = _meeting(svc, "Budget chat", [("Ana", "Hello."), ("Sam", "I'll send the Q3 budget."), ("Ana", "Thanks.")])
@@ -311,7 +331,10 @@ def test_app_summarises_on_this_pc_writes_obsidian_and_answers(tmp_path) -> None
         assert hits[0]["meeting_id"] == mid
         ans = c.post("/api/v1/meetings/ask", json={"question": "Who sends the budget?"}).json()
         assert "Sam" in ans["answer"] and ans["sources"][0]["meeting_id"] == mid
-        items = c.get("/api/v1/meetings/actions").json()["items"]
+        follow = c.post("/api/v1/meetings/ask", json={"question": "And by when?", "meeting_id": mid, "history": [
+            {"question": "Who sends the budget?", "answer": ans["answer"]}]})
+        assert follow.status_code == 200 and follow.json()["answer"]
+        items =c.get("/api/v1/meetings/actions").json()["items"]
         assert items[0]["task"] == "Send the Q3 budget" and items[0]["meeting_id"] == mid
         usage = c.get("/api/v1/ai/usage").json()["month"]
         assert usage["cost_usd"] == 0 and usage["by_model"][0]["model"] == "local/gemma4:e4b"  # counted, never billed

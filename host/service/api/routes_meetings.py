@@ -44,17 +44,25 @@ def search_meetings(req: Request, q: str, meeting_id: str | None = None, limit: 
     return {"hits": svc(req).meetings.search(q[:300], meeting_id, max(1, min(limit, 50)))}
 
 
+class AskTurn(BaseModel):
+    question: str = Field(max_length=500)
+    answer: str = Field(default="", max_length=6000)
+
+
 class AskIn(BaseModel):
     question: str = Field(min_length=3, max_length=500)
     engine: str = Field(default="local", pattern="^(local|kimi)$")
     meeting_id: str | None = None
+    # earlier turns of this conversation, oldest first, for follow-up questions (the last few are used)
+    history: list[AskTurn] = Field(default_factory=list, max_length=20)
 
 
 @router.post("/meetings/ask")
 async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
     """Answer a question from the meeting passages that match it (local AI by default)."""
     try:
-        return await asyncio.to_thread(svc(req).meetings.ask, body.question, body.engine, body.meeting_id)
+        return await asyncio.to_thread(svc(req).meetings.ask, body.question, body.engine, body.meeting_id,
+                                     [t.model_dump() for t in body.history])
     except LocalAIError as e:
         raise HTTPException(503, f"Local AI couldn't answer: {e}") from e
     except PlannerError as e:

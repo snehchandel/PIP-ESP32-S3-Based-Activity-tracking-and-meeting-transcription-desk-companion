@@ -1,10 +1,12 @@
-import { Cpu, Laptop, LayoutList, Loader2, Mic, Plus, Search, Smartphone, Sparkles, Trash2, Upload, Users, Waypoints, X } from "lucide-react";
+import { Cpu, Laptop, LayoutList, Loader2, MessagesSquare, Mic, Plus, Search, Smartphone, Sparkles, Trash2, Upload, Users, Waypoints, X } from "lucide-react";
 import type { DragEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
-import type { MeetingAnswer, MeetingHit, MeetingList, MeetingListItem } from "../api/types";
+import type { MeetingHit, MeetingList, MeetingListItem } from "../api/types";
+import type { AskChat, AskEngine } from "../components/AskPanel";
+import { AskPanel } from "../components/AskPanel";
 import { MeetingGraphView, meetingOf } from "../components/MeetingGraph";
 import { MeetingReview, StatusBadge } from "../components/MeetingReview";
 import { NewRecordingDialog, RecordingStrip } from "../components/RecordPanel";
@@ -26,32 +28,36 @@ function dayLabel(iso: string): string {
   return days === 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : d.toLocaleDateString([], { month: "long", year: "numeric" });
 }
 
-/* Find (exact words, no AI) or Ask (an answer with sources) - across every meeting, or only in the meeting that is
-   open on the right ("This meeting": the answer reads that meeting's notes and whole transcript). */
-function FindBox({ onOpen, current }: { onOpen: (id: string, at?: number) => void; current: MeetingListItem | null }) {
+/* Find (exact words, no AI: the hits are listed here) or Ask (opens the conversation in place of the meeting) -
+   across every meeting, or only in the meeting that is open ("This meeting": answers read that meeting's notes and
+   whole transcript). */
+function FindBox({ onOpen, current, onAsk, asking, chat, onShowChat }: {
+  onOpen: (id: string, at?: number) => void; current: MeetingListItem | null;
+  onAsk: (q: string, engine: AskEngine, meeting: MeetingListItem | null) => void; asking: boolean;
+  chat: AskChat | null; onShowChat: (() => void) | null;
+}) {
   const { run } = useLive();
   const [q, setQ] = useState("");
   const [scope, setScope] = useState<"all" | "one">("all");
-  const [busy, setBusy] = useState<"" | "find" | "local" | "kimi">("");
+  const [busy, setBusy] = useState(false);
   const one = scope === "one" && current !== null;
   const mid = one ? current.id : undefined;
   const key = mid ?? "all";
-  // results belong to the scope (and meeting) they were asked in: switching hides them
-  const [res, setRes] = useState<{ key: string; hits: MeetingHit[] | null; answer: MeetingAnswer | null } | null>(null);
+  // hits belong to the scope (and meeting) they were found in: switching hides them
+  const [res, setRes] = useState<{ key: string; hits: MeetingHit[] } | null>(null);
   const hits = res?.key === key ? res.hits : null;
-  const answer = res?.key === key ? res.answer : null;
   const ok = q.trim().length >= 2;
-  const go = async (kind: "find" | "local" | "kimi") => {
+  const find = async () => {
     if (!ok) return;
-    setBusy(kind);
-    if (kind === "find") {
-      const r = await run(() => api.searchMeetings(q.trim(), mid));
-      if (r) setRes({ key, hits: r.hits, answer: null });
-    } else {
-      const r = await run(() => api.askMeetings(q.trim(), kind, mid));
-      if (r) setRes({ key, hits: null, answer: r });
-    }
-    setBusy("");
+    setBusy(true);
+    const r = await run(() => api.searchMeetings(q.trim(), mid));
+    if (r) setRes({ key, hits: r.hits });
+    setBusy(false);
+  };
+  const ask = (engine: AskEngine) => {
+    if (q.trim().length < 3 || asking) return;
+    onAsk(q.trim(), engine, one ? current : null);
+    setQ(""); setRes(null);
   };
   const clear = () => { setQ(""); setRes(null); };
   const where = one ? "this meeting" : "all meetings";
@@ -69,30 +75,23 @@ function FindBox({ onOpen, current }: { onOpen: (id: string, at?: number) => voi
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
         <Input aria-label={`Search ${where} or ask a question`} className="h-9 pl-8 pr-7 text-sm" value={q}
           placeholder={one ? `Search or ask about this meeting…` : "Search or ask all meetings…"} onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") void go("find"); if (e.key === "Escape") clear(); }} />
+          onKeyDown={(e) => { if (e.key === "Enter") void find(); if (e.key === "Escape") clear(); }} />
         {q && <button aria-label="Clear the search" onClick={clear} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-paper-2">
           <X size={13} /></button>}
       </div>
       {ok && <div className="flex flex-wrap gap-1">
-        <Button size="sm" disabled={busy !== ""} onClick={() => void go("find")}>
-          {busy === "find" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Search size={12} aria-hidden />} Find</Button>
-        <Button size="sm" variant="primary" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("local")} title={`Answer it from ${where}, on this PC`}>
-          {busy === "local" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Cpu size={12} aria-hidden />} Ask</Button>
-        <Button size="sm" variant="ghost" disabled={busy !== "" || q.trim().length < 3} onClick={() => void go("kimi")} title="Ask Kimi instead (uses your AI budget)">
-          {busy === "kimi" ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Sparkles size={12} aria-hidden />} Kimi</Button>
+        <Button size="sm" disabled={busy} onClick={() => void find()}>
+          {busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Search size={12} aria-hidden />} Find</Button>
+        <Button size="sm" variant="primary" disabled={asking || q.trim().length < 3} onClick={() => ask("local")} title={`Answer it from ${where}, on this PC`}>
+          <Cpu size={12} aria-hidden /> Ask</Button>
+        <Button size="sm" variant="ghost" disabled={asking || q.trim().length < 3} onClick={() => ask("kimi")} title="Ask Kimi instead (uses your AI budget)">
+          <Sparkles size={12} aria-hidden /> Kimi</Button>
       </div>}
-      {/* answers and hits scroll in their own box (at most ~a third of the window) so the meeting list stays in view */}
-      {answer && <div className="relative max-h-[34vh] space-y-2 overflow-y-auto rounded-xl border border-line bg-white p-3 pr-7 text-sm" role="status">
-        <button aria-label="Close the answer" title="Close" onClick={() => setRes(null)}
-          className="absolute right-1.5 top-1.5 rounded-full p-1 text-muted hover:bg-paper-2"><X size={13} /></button>
-        <p className="whitespace-pre-line leading-relaxed">{answer.answer}</p>
-        {answer.sources.length > 0 && <div className="space-y-1">
-          <p className="text-xs font-semibold text-muted">Sources · click to open the meeting there</p>
-          <div className="flex flex-wrap gap-1">{answer.sources.map((s, i) => (
-            <button key={i} className="rounded-full border border-line px-2 py-0.5 text-xs hover:bg-paper-2"
-              title={s.at ? `Open “${s.title}” at ${s.at}` : `Open “${s.title}”`} onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>
-              {one ? (s.at || "Notes") : s.title}{!one && s.at && ` @ ${s.at}`}</button>))}</div></div>}
-        <p className="text-xs text-muted">Answered by {answer.engine.startsWith("local/") ? "this PC" : answer.engine}.</p></div>}
+      {onShowChat && chat && <button onClick={onShowChat}
+        className="flex w-full items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-left text-xs hover:bg-paper-2">
+        <MessagesSquare size={13} aria-hidden /> <span className="min-w-0 flex-1 truncate">Back to your questions{chat.meetingId ? ` about ${chat.label}` : ""}</span>
+        <span className="text-muted">{chat.turns.length}</span></button>}
+      {/* the hits scroll in their own box (at most ~a third of the window) so the meeting list stays in view */}
       {hits && <div className="flex items-center justify-between text-xs text-muted">
         <span>{hits.length === 0 ? `Nothing found in ${where}.` : `${hits.length} match${hits.length === 1 ? "" : "es"} in ${where}`}</span>
         <button aria-label="Close the results" title="Close" onClick={() => setRes(null)} className="rounded-full p-1 hover:bg-paper-2"><X size={13} /></button></div>}
@@ -138,8 +137,32 @@ export default function MeetingsView() {
   const tab = params.get("view") === "graph" ? "graph" : "list";
   const setTab = (t: "list" | "graph") => setParams(t === "graph" ? { view: "graph" } : {}, { replace: true });
   const input = useRef<HTMLInputElement>(null);
+  // Ask mode: one conversation (all meetings, or one meeting); shown in place of the meeting while chatOpen
+  const [chat, setChat] = useState<AskChat | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const pick = (id: string | null) => { setSel(id); setNode(id ? `meeting:${id}` : null); };
-  const open = (id: string, at?: number) => { pick(id); setTab("list"); setJump(at !== undefined ? { t: at, n: Date.now() } : null); };
+  const open = (id: string, at?: number) => {
+    pick(id); setTab("list"); setChatOpen(false); setJump(at !== undefined ? { t: at, n: Date.now() } : null);
+  };
+  const ask = async (q: string, engine: AskEngine, base: AskChat) => {
+    const history = base.turns.filter((t) => t.a).map((t) => ({ question: t.q, answer: t.a!.answer }));
+    const at = base.turns.length;
+    setChat({ ...base, turns: [...base.turns, { q, engine }] });
+    setChatOpen(true); setTab("list"); setAsking(true);
+    let error = "";
+    const r = await run(() => api.askMeetings(q, engine, base.meetingId, history)
+      .catch((e: unknown) => { error = e instanceof Error ? e.message : String(e); throw e; }));
+    setChat((c) => (c && c.key === base.key && c.turns.length > at
+      ? { ...c, turns: c.turns.map((t, i) => (i === at ? { ...t, a: r, error: r ? undefined : error || "No answer - try again." } : t)) } : c));
+    setAsking(false);
+  };
+  const askFromSidebar = (q: string, engine: AskEngine, m: MeetingListItem | null) => {
+    const key = m ? m.id : "all";
+    // the same scope carries on the conversation; another scope (or meeting) starts a new one
+    const base = chat && chat.key === key ? chat : { key, meetingId: m?.id, label: m?.title ?? "All meetings", turns: [] };
+    void ask(q, engine, base);
+  };
   const pickNode = (id: string | null) => { setNode(id); const mid = meetingOf(id); if (mid) setSel(mid); };
   const [voices, setVoices] = useState<{ id: string; name: string }[]>([]);
   const load = useCallback(() => {
@@ -202,7 +225,8 @@ export default function MeetingsView() {
           <Button size="icon" disabled={!!importing} onClick={() => input.current?.click()} title="Import a recording (or drop a file on this page)" aria-label="Import a recording">
             {importing ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Upload size={15} aria-hidden />}</Button>
         </div>
-        <FindBox onOpen={open} current={all.find((m) => m.id === sel) ?? null} />
+        <FindBox onOpen={open} current={all.find((m) => m.id === sel) ?? null} onAsk={askFromSidebar} asking={asking}
+          chat={chat} onShowChat={chat && chat.turns.length > 0 && !(chatOpen && tab === "list") ? () => { setChatOpen(true); setTab("list"); } : null} />
         <nav aria-label="All meetings" className="min-h-[9rem] flex-1 overflow-y-auto pr-1">
           {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
             <div key={g} className="mb-2">
@@ -229,7 +253,9 @@ export default function MeetingsView() {
           </div>
         ) : (
           <div role="tabpanel" id="meetings-panel-list" aria-labelledby="meetings-tab-list">
-            {sel ? <MeetingReview key={sel} id={sel} jumpTo={jump} onDeleted={() => { pick(null); load(); }}
+            {chatOpen && chat ? <AskPanel chat={chat} busy={asking} onOpen={open} onClose={() => setChatOpen(false)}
+              onNew={() => setChat({ ...chat, turns: [] })} onAsk={(q, engine) => void ask(q, engine, chat)} />
+              : sel ? <MeetingReview key={sel} id={sel} jumpTo={jump} onDeleted={() => { pick(null); load(); }}
               onShowInGraph={() => { setNode(`meeting:${sel}`); setTab("graph"); }} />
               : <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line text-center">
                 <p className="text-lg font-bold">Record your first meeting</p>

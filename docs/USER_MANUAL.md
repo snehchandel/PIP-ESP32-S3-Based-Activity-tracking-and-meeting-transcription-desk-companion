@@ -152,6 +152,10 @@ host**.
   — with links to where it was said; **Find** just lists the matching lines (no AI at all). The switch above the box
   picks where: **All meetings**, or **This meeting** (the one open on the right) - then Ask reads that meeting's notes
   and its whole transcript, so broad questions like *"What were the takeaways?"* work too.
+  Asking opens a **conversation** in place of the meeting (transcript and note make room for it): type follow-ups
+  at the bottom (*"and who owns that?"*) - PIP remembers the last few questions. **Sources** under each answer open
+  the meeting at that moment; **Back to your questions** in the sidebar returns to the conversation, **New
+  conversation** starts over, and asking with the other scope (or another meeting) starts a new one.
   **Graph** (the tab beside **List**) draws your meetings like Obsidian's graph view: each meeting is a dark dot
   (dashed while it is still being transcribed), its summary an orange diamond beside it, people green rings and
   topics violet dots — a person or topic shared by several meetings links them. A dashed line from a summary to a

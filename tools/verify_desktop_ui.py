@@ -246,7 +246,15 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_text("Per person", exact=True).wait_for(timeout=30000)
     page.get_by_label("Search all meetings or ask a question").fill("Who is sending the Q3 budget?")
     page.get_by_role("button", name="Ask", exact=True).click()
-    page.get_by_text("Answered by this PC").wait_for()
+    # Ask mode: the conversation takes the meeting's place; a follow-up carries the earlier turn
+    ask = page.get_by_role("region", name="Ask your meetings")
+    ask.get_by_text("Answered by this PC").wait_for()
+    ask.get_by_label("Ask a follow-up question").fill("And by when?")
+    ask.get_by_label("Ask a follow-up question").press("Enter")
+    ask.get_by_text("Answered by this PC").nth(1).wait_for()
+    page.screenshot(path=str(OUT / "1440x900/meeting_ask.png"), full_page=True)
+    ask.get_by_role("button", name="Back").click()
+    page.get_by_text("Back to your questions").wait_for()
     page.screenshot(path=str(OUT / "1440x900/meeting_review.png"), full_page=True)
     page.get_by_role("button", name="Recording", exact=True).click()  # Recording menu -> Transcribe again
     page.get_by_role("menuitem", name="Transcribe again", exact=False).click()

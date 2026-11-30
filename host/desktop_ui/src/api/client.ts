@@ -136,8 +136,8 @@ export const api = {
     req<MeetingSummary | { queued: boolean }>("POST", `/meetings/${id}/summarize?engine=${engine}`),
   searchMeetings: (q: string, meetingId?: string) => req<{ hits: MeetingHit[] }>("GET",
     `/meetings/search?q=${encodeURIComponent(q)}${meetingId ? `&meeting_id=${encodeURIComponent(meetingId)}` : ""}`),
-  askMeetings: (question: string, engine: "local" | "kimi", meetingId?: string) =>
-    req<MeetingAnswer>("POST", "/meetings/ask", { question, engine, meeting_id: meetingId ?? null }),
+  askMeetings: (question: string, engine: "local" | "kimi", meetingId?: string, history: { question: string; answer: string }[] = []) =>
+    req<MeetingAnswer>("POST", "/meetings/ask", { question, engine, meeting_id: meetingId ?? null, history }),
   meetingGraph: (archived = false) => req<MeetingGraph>("GET", `/meetings/graph${archived ? "?archived=true" : ""}`),
   meetingActions: () => req<{ items: MeetingActionRow[] }>("GET", "/meetings/actions"),
   syncVault: () => req<{ written: number }>("POST", "/meetings/vault/sync"),
