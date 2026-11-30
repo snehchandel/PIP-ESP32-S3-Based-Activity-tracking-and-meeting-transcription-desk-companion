@@ -31,6 +31,9 @@ APP_NAME = "PIP Companion"
 _PORT = os.environ.get("PIP_HOST_PORT", "18421").strip()
 MUTEX_NAME = f"Local\\PIPCompanion.{_PORT}.Instance"
 SHOW_EVENT = f"Local\\PIPCompanion.{_PORT}.Show"
+SHOWN_EVENT = f"Local\\PIPCompanion.{_PORT}.Shown"  # the running PIP's answer: "my window is up"
+ACK_WAIT_S = 4.0       # a running PIP answers within this; silence = it is quitting
+EXIT_WAIT_S = 30.0     # then wait this long for it to finish quitting (measured ~9 s) and start in its place
 log = logging.getLogger("pip.desktop")
 
 
@@ -42,31 +45,77 @@ def message_box(text: str, error: bool = False) -> None:
 
 
 class Instance:
-    """One PIP per Windows session: a named mutex; a second start asks the first to show its window."""
+    """One PIP per Windows session: a named mutex; a second start asks the first to show its window.
+
+    The first answers on SHOWN_EVENT. No answer means it is quitting (it holds the mutex for ~9 s after Quit while
+    the board's port and the window close): the second start then waits for it to exit and runs in its place, so
+    one click on the shortcut always opens PIP (it used to take a second click)."""
 
     def __init__(self) -> None:
-        self.mutex = self.event = None
+        self.mutex = self.event = self.shown = None
         self.first = True
         if sys.platform != "win32":
             return
         k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
         k32.CreateMutexW.restype = k32.CreateEventW.restype = ctypes.c_void_p
+        self.event = k32.CreateEventW(None, False, False, SHOW_EVENT)
+        self.shown = k32.CreateEventW(None, False, False, SHOWN_EVENT)
+        self._claim()
+
+    def _claim(self) -> None:
+        k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
         self.mutex = k32.CreateMutexW(None, False, MUTEX_NAME)
         self.first = k32.GetLastError() != 183  # ERROR_ALREADY_EXISTS
-        self.event = k32.CreateEventW(None, False, False, SHOW_EVENT)
 
-    def signal_show(self) -> None:
-        if self.event:
-            ctypes.windll.kernel32.SetEvent(ctypes.c_void_p(self.event))  # type: ignore[attr-defined]
+    def signal_show(self) -> bool:
+        """Ask the running PIP to show its window; True when it answered."""
+        if not self.event:
+            return True
+        k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        # this process was started by the user's click, so it may hand the right to come to the front on: without
+        # it Windows leaves the shown window behind the others
+        ctypes.windll.user32.AllowSetForegroundWindow(0xFFFFFFFF)  # type: ignore[attr-defined]  # ASFW_ANY
+        k32.ResetEvent(ctypes.c_void_p(self.shown))
+        k32.SetEvent(ctypes.c_void_p(self.event))
+        return bool(k32.WaitForSingleObject(ctypes.c_void_p(self.shown), int(ACK_WAIT_S * 1000)) == 0)
 
-    def watch_show(self, on_show: Callable[[], None]) -> None:
+    def release(self) -> None:
+        """Drop our handle: while waiting it must not keep the name alive (two waiting starts would block each
+        other forever)."""
+        if self.mutex:
+            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(self.mutex))  # type: ignore[attr-defined]
+            self.mutex = None
+
+    def open_or_show(self, timeout_s: float = EXIT_WAIT_S) -> bool:
+        """True: this start is THE PIP (carry on). False: another PIP showed its window (exit). A PIP that does not
+        answer is quitting - wait for it to go; if another start wins meanwhile, ask that one to show instead."""
+        if self.first or not self.event:
+            return True
+        # a waiting start holds the name only for the instant it tries to take it: holding it while waiting for
+        # an answer kept two waiting starts (restart + click) blocking each other until both gave up
+        self.release()
+        deadline = time.monotonic() + timeout_s
+        while True:
+            if self.signal_show():
+                return False
+            if time.monotonic() > deadline:
+                raise TimeoutError("PIP is still closing")
+            log.info("the running PIP did not answer (quitting?) - waiting to start in its place")
+            time.sleep(0.4)
+            self._claim()
+            if self.first:
+                return True
+            self.release()
+
+    def watch_show(self, on_show: Callable[[], bool]) -> None:
         if not self.event:
             return
 
         def run() -> None:
             k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
             while k32.WaitForSingleObject(ctypes.c_void_p(self.event), 0xFFFFFFFF) == 0:
-                on_show()
+                if on_show():  # False while quitting: no answer, so the new start takes over
+                    k32.SetEvent(ctypes.c_void_p(self.shown))
 
         threading.Thread(target=run, name="pip-show-watch", daemon=True).start()
 
@@ -203,6 +252,7 @@ class DesktopApp:
         self.server: Any = None
         self.server_thread: threading.Thread | None = None
         self.quitting = False
+        self.started = False  # the window (or browser fallback) exists
         self.restart_after = False
         self.url = ""
         self.svcs: Any = None
@@ -257,15 +307,25 @@ class DesktopApp:
         return str(got[0]) if got else None
 
     # window
-    def show(self) -> None:
+    def show(self) -> bool:
+        """Bring PIP's window up and to the front. False while quitting (a new start then takes over)."""
+        if self.quitting:
+            return False
         if self.window is not None:
             try:
                 self.window.show()
                 self.window.restore()
-                return
+                # a brief always-on-top puts it over the other windows (the click allowed it, see signal_show)
+                self.window.on_top = True
+                self.window.on_top = False
+                return True
             except Exception as e:  # window gone: fall through to the browser
                 log.info("window show failed: %s", e)
+        if not self.started:  # still starting: the window it is about to make is shown, not hidden
+            self.background = False
+            return True
         open_in_browser(self.url)
+        return True
 
     def _on_closing(self) -> bool:
         if self.quitting:
@@ -354,10 +414,12 @@ class DesktopApp:
             self.window = webview.create_window("PIP", start, width=1440, height=900, min_size=(900, 600),
                                                 hidden=self.background, background_color="#faf8f4")
             self.window.events.closing += self._on_closing
+            self.started = True
             webview.start(private_mode=False, storage_path=str(paths.data_dir() / "webview"))
         except Exception as e:  # no WebView2 runtime: browser window + tray
             log.warning("WebView2 window unavailable (%s) - using the browser", e)
             self.window = None
+            self.started = True
             if not self.background:
                 open_in_browser(start)
             while not self.quitting:
@@ -407,9 +469,12 @@ def main(argv: list[str] | None = None) -> int:
         log.info(msg)
         message_box(msg)
     inst = Instance()
-    if not inst.first:
-        inst.signal_show()  # PIP is already running: bring its window up
-        return 0
+    try:
+        if not inst.open_or_show():  # PIP is already running: its window is up
+            return 0
+    except TimeoutError:
+        message_box("PIP is still closing. Wait a few seconds, then open it again.")
+        return 1
     app = DesktopApp(background=a.background, install_gpu=a.install_gpu)
     inst.watch_show(app.show)
     return app.run()
