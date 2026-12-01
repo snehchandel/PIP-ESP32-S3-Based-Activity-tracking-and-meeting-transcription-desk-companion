@@ -225,6 +225,12 @@ Archive, delete and the graph are under **⋯**.
   *Also move the recordings I already have* to move them along.
 - **Transcribe again** (Recording menu) redoes the transcript with another speech model (for example Whisper large-v3 for another
   language). Names you gave carry over, and what you did with the action items is kept.
+- **Cut the recording at…** (Recording menu) is for a recording that ran on after the meeting ended. Type the time
+  the meeting ended (or use the player's position); the dialog shows how much goes and the last line kept. Everything
+  after that time leaves the transcript, speakers who only spoke afterwards go too, and the note is written again;
+  the lines before it and the names you gave stay as they are (nothing is transcribed again). The cut-off audio is
+  kept beside the recording: **Put the cut part back** in the same menu restores it and transcribes the whole
+  recording again. Deleting the meeting deletes it too.
 
 ## 5b. Meetings: summaries, Obsidian and questions
 - **Local AI.** Summaries and questions use a model running on your PC through **Ollama** (free, from ollama.com).

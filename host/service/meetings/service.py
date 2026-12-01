@@ -21,8 +21,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import queue
 import re
+import shutil
 import struct
 import threading
 import time
@@ -66,11 +68,19 @@ SPEECH_MODELS = ("parakeet-tdt-0.6b-v3", "small.en", "medium.en", "large-v3-turb
 _DEFAULT_NAME = re.compile(r"^Speaker \d+$")
 DEVICE_STREAMS = 1_000_000   # stream ids below this are the PIP board's (u16); PC and phone recordings use higher ones
 UPGRADE_JOB = "~voiceprints"      # worker job: old MFCC voiceprints -> the speaker model
+CUT_JOB = "~cut:"                 # worker job "~cut:<meeting id>": cut its recording at `_cuts[id]`
+CUT_SUFFIX = ".cut.raw"           # the audio cut off a recording (PCM16, kept so it can be put back)
+CUT_TRACKS_SUFFIX = ".cut-tracks.raw"  # ...and of its separate tracks (PC recordings)
 MAX_GAP_CHUNKS = 30000          # a seq jump larger than this (10 min) is a restart, not lost audio
 VOICE_WAIT_S = 300.0            # a summary waits at most this long for a voice command to finish
 IDLE_EXIT_S = 30.0              # the worker frees Whisper and exits after this long with nothing to do
 SUMMARY_MODES = ("local", "kimi", "off")
 Notify = Callable[[str, dict[str, Any]], None]
+
+
+def _clock(sec: float) -> str:
+    s = max(0, int(sec))
+    return f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
 def wav_header(data_bytes: int) -> bytes:
@@ -165,6 +175,55 @@ def finalize_wav(path: Path) -> float:
     return data / (SR * 2)
 
 
+def side_files(audio: Path) -> list[Path]:
+    """The files that belong to a recording besides its WAV: a PC recording's separate tracks and what was cut off."""
+    return [audio.with_suffix(s) for s in (".tracks.raw", CUT_SUFFIX, CUT_TRACKS_SUFFIX)]
+
+
+def _split_off(src: Path, at_byte: int, tail: Path) -> None:
+    """Move everything from `at_byte` on out of `src` to the front of `tail` (which may hold an earlier cut)."""
+    if not src.exists() or src.stat().st_size <= at_byte:
+        return
+    tmp = tail.with_name(tail.name + ".tmp")
+    with src.open("rb") as f, tmp.open("wb") as out:
+        f.seek(at_byte)
+        shutil.copyfileobj(f, out)
+        if tail.exists():
+            with tail.open("rb") as old:
+                shutil.copyfileobj(old, out)
+    os.replace(tmp, tail)
+    with src.open("r+b") as f:  # in place: the app may be playing the file
+        f.truncate(at_byte)
+
+
+def cut_audio(path: Path, at_s: float) -> float:
+    """End the recording at `at_s` (and a PC recording's tracks with it). What was cut off is kept beside it, so
+    `uncut_audio` can put it back. Returns the new length in seconds."""
+    frames = int(at_s * SR)
+    _split_off(path, 44 + frames * 2, path.with_suffix(CUT_SUFFIX))
+    tracks = path.with_suffix(".tracks.raw")
+    if tracks.exists():
+        _split_off(tracks, frames * 4, path.with_suffix(CUT_TRACKS_SUFFIX))
+    return finalize_wav(path)
+
+
+def uncut_audio(path: Path) -> float:
+    """Put the audio cut off by `cut_audio` back on the end of the recording. Returns the new length in seconds."""
+    for src, tail in ((path, path.with_suffix(CUT_SUFFIX)), (path.with_suffix(".tracks.raw"), path.with_suffix(CUT_TRACKS_SUFFIX))):
+        if tail.exists():
+            if src.exists():
+                with src.open("ab") as out, tail.open("rb") as f:
+                    shutil.copyfileobj(f, out)
+            tail.unlink()
+    return finalize_wav(path)
+
+
+def cut_length(path: Path) -> float:
+    """Seconds of audio that were cut off this recording (0 = none)."""
+    tail = path.with_suffix(CUT_SUFFIX)
+    return round(tail.stat().st_size / (SR * 2), 2) if tail.exists() else 0.0
+
+
 def end_sentences(segments: list[dict[str, Any]]) -> None:
     """large-v3-turbo often leaves the full stop off a line ("...for SMS CASL" / "Well, maybe..."). Add it when the next
     line starts a new sentence (capital letter) or it is the last line; a line that runs on stays open."""
@@ -228,6 +287,7 @@ class MeetingService:
         self.default_template = default_template  # the user's default summary format (Settings)
         self._restyle: set[str] = set()  # meetings whose summary only needs its format redone
         self._redo: dict[str, dict[str, Any]] = {}  # re-transcriptions: speech model + the old names to carry over
+        self._cuts: dict[str, float] = {}  # recordings to cut: meeting id -> where (seconds)
 
     # ---- recording (device link thread) -------------------------------------------------------------
     def set_recordings_dir(self, folder: Path) -> Path:
@@ -242,8 +302,6 @@ class MeetingService:
 
     def move_recordings(self, folder: Path) -> int:
         """Move every finished meeting's audio (and its separate tracks) into `folder`. Returns how many moved."""
-        import shutil
-
         folder = self.set_recordings_dir(folder)
         moved = 0
         busy = {r.mid for r in self._rec.values()}
@@ -253,9 +311,9 @@ class MeetingService:
                 continue
             dst = folder / src.name
             shutil.move(str(src), dst)
-            tracks = src.with_suffix(".tracks.raw")
-            if tracks.is_file():
-                shutil.move(str(tracks), folder / tracks.name)
+            for side in side_files(src):  # its separate tracks, the part cut off
+                if side.is_file():
+                    shutil.move(str(side), folder / side.name)
             self.repo.update(m["id"], audio_path=str(dst))
             moved += 1
         return moved
@@ -419,6 +477,9 @@ class MeetingService:
                 mid = ""
             if mid == UPGRADE_JOB:
                 self._run_upgrade()
+                continue
+            if mid.startswith(CUT_JOB):
+                self._run_cut(mid.removeprefix(CUT_JOB))
                 continue
             if mid:
                 self._run_transcription(mid, n)
@@ -813,6 +874,74 @@ class MeetingService:
         self.enqueue(mid, num_speakers)
         return {"queued": True, "model": model or getattr(self.stt, "model_name", "")}
 
+    def cut(self, mid: str, at_s: float) -> dict[str, Any]:
+        """The meeting really ended at `at_s` (the recording ran on): drop the audio after it and the lines said
+        after it, then make the summary again. No new transcription - the lines before the cut stay as they are,
+        with their speakers and names. The cut-off audio is kept, so `uncut` can put it back."""
+        m = self.repo.get(mid)
+        if m is None:
+            raise KeyError(mid)
+        if m["status"] not in ("READY", "FAILED"):
+            raise RuntimeError(f"the meeting is {m['status'].lower()} - wait for it to finish")
+        path = Path(m["audio_path"])
+        total = max(0.0, (path.stat().st_size - 44) / (SR * 2)) if path.exists() else 0.0
+        if not 1.0 <= at_s <= total - 1.0:
+            raise ValueError(f"pick a time between 0:01 and {_clock(total - 1.0)}")
+        with self._lock:
+            self._cuts[mid] = float(at_s)
+        self.repo.update(mid, status="QUEUED", error=None)
+        self.notify("meeting_updated", {"id": mid, "status": "QUEUED"})
+        self._q.put((CUT_JOB + mid, None))  # through the worker: a summary in progress steps aside first
+        self._kick()
+        return {"queued": True, "at_s": round(at_s, 2), "cut_off_s": round(total - at_s, 2)}
+
+    def _run_cut(self, mid: str) -> None:
+        with self._lock:
+            at = self._cuts.pop(mid, None)
+        m = self.repo.get(mid)
+        try:
+            if m is None or at is None:
+                return
+            self._busy, self._busy_kind = mid, "cut"
+            had_lines = bool(self.repo.segments(mid))
+            dur = cut_audio(Path(m["audio_path"]), at)
+            self.repo.cut_transcript(mid, dur)
+            self._partial.pop(mid, None)  # parts summarised from the longer transcript are stale
+            start = datetime.fromisoformat(m["started_at"].replace("Z", "+00:00"))
+            status = "READY" if had_lines else "QUEUED"  # never transcribed (it failed): transcribe what is left
+            self.repo.update(mid, status=status, progress=1.0 if had_lines else 0.0, duration_s=round(dur, 2),
+                             ended_at=utc_iso(start + timedelta(seconds=dur)))
+            log.info("meeting %s cut at %.0f s", mid, dur)
+            self.notify("meeting_updated", {"id": mid, "status": status})
+            if had_lines:
+                self._auto_summary(mid)  # as after a transcription (Settings: on this PC, Kimi or off)
+                self.touched(mid)
+            else:
+                self.enqueue(mid)
+        except Exception as e:
+            errors.report(self.m.db, "meetings", "Cutting the recording failed", str(e), e, meeting=mid)
+            if m is not None:
+                self.repo.update(mid, status=m["status"], error=f"Cutting the recording failed: {e}"[:300])
+                self.notify("meeting_updated", {"id": mid, "status": m["status"]})
+        finally:
+            self._busy = self._busy_kind = ""
+            self._q.task_done()
+
+    def uncut(self, mid: str) -> dict[str, Any]:
+        """Put the audio a cut removed back on the end and transcribe the whole recording again (names carry over)."""
+        m = self.repo.get(mid)
+        if m is None:
+            raise KeyError(mid)
+        if m["status"] not in ("READY", "FAILED"):
+            raise RuntimeError(f"the meeting is {m['status'].lower()} - wait for it to finish")
+        path = Path(m["audio_path"])
+        if cut_length(path) <= 0:
+            raise ValueError("nothing was cut off this recording")
+        dur = uncut_audio(path)
+        start = datetime.fromisoformat(m["started_at"].replace("Z", "+00:00"))
+        self.repo.update(mid, duration_s=round(dur, 2), ended_at=utc_iso(start + timedelta(seconds=dur)))
+        return self.retranscribe(mid)
+
     def _carry_names(self, mid: str, old_segs: list[dict[str, Any]], old_speakers: list[dict[str, Any]]) -> None:
         """After a re-transcription: each new speaker without a recognised voice takes the name the user gave
         the old speaker it overlaps most (by talk time)."""
@@ -1197,7 +1326,8 @@ class MeetingService:
                 self._sq.remove(mid)
         try:
             Path(m["audio_path"]).unlink(missing_ok=True)
-            Path(m["audio_path"]).with_suffix(".tracks.raw").unlink(missing_ok=True)  # a PC recording's separate tracks
+            for side in side_files(Path(m["audio_path"])):  # a PC recording's separate tracks, the part cut off
+                side.unlink(missing_ok=True)
         except OSError:
             log.warning("could not delete %s", m["audio_path"])
         vault = self.vault()

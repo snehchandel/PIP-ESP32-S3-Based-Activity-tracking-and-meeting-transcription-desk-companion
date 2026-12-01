@@ -196,6 +196,9 @@ export const api = {
   speechModels: () => req<{ models: SpeechModelOption[]; current: string }>("GET", "/meetings/speech-models"),
   retranscribe: (id: string, model: string | null, speakers: number | null) =>
     req<{ queued: boolean; model: string }>("POST", `/meetings/${id}/retranscribe`, { model, speakers }),
+  cutMeeting: (id: string, at_s: number) =>
+    req<{ queued: boolean; at_s: number; cut_off_s: number }>("POST", `/meetings/${id}/cut`, { at_s }),
+  uncutMeeting: (id: string) => req<{ queued: boolean }>("POST", `/meetings/${id}/uncut`),
 
   // recording on this PC
   recordingSources: () => req<RecordingSources>("GET", "/recording/sources"),

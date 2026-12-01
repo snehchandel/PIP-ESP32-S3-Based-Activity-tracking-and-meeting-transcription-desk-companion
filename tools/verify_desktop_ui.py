@@ -260,6 +260,28 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_role("menuitem", name="Transcribe again", exact=False).click()
     page.get_by_label("Speech model").wait_for()
     page.get_by_role("button", name="Cancel").click()
+    # Recording menu -> Cut the recording at…: the meeting "ended" before the last line; then put the cut part back
+    at = int(m["segments"][-1]["start_s"])
+    page.get_by_role("button", name="Recording", exact=True).click()
+    page.get_by_role("menuitem", name="Cut the recording at", exact=False).click()
+    for label, v in (("hours", 0), ("minutes", at // 60), ("seconds", at % 60)):
+        page.get_by_label(label, exact=True).fill(str(v))
+    page.get_by_text("(1 line)").wait_for()
+    page.get_by_text("Last line kept").wait_for()
+    page.screenshot(path=str(OUT / "1440x900/meeting_cut.png"))
+    page.get_by_role("button", name="Cut here").click()
+    def now() -> dict:  # type: ignore[type-arg]
+        return stack.http.get(f"/api/v1/meetings/{mid}").json()  # type: ignore[no-any-return]
+    stack.wait(lambda: now()["status"] == "READY" and now()["cut_s"] > 0, 30, "recording cut")
+    cut = stack.http.get(f"/api/v1/meetings/{mid}").json()
+    assert len(cut["segments"]) == len(m["segments"]) - 1 and cut["duration_s"] == at, (len(cut["segments"]), cut["duration_s"])
+    assert any(s["name"] == "Priya" for s in cut["speakers"])
+    page.get_by_text("set aside)", exact=False).wait_for()
+    page.get_by_role("button", name="Recording", exact=True).click()
+    page.get_by_role("menuitem", name="Put the cut part back", exact=False).click()
+    stack.wait(lambda: (x := now())["status"] == "READY" and x["cut_s"] == 0 and x["summary_status"] == "READY", 240,
+               "cut part back, transcribed and summarised again")
+    assert len(stack.http.get(f"/api/v1/meetings/{mid}").json()["segments"]) == len(m["segments"])
     # Graph tab: the meeting, its summary and Priya are nodes; meeting -> transcript, summary, person -> back to the list
     page.get_by_role("button", name="More").click()
     page.get_by_role("menuitem", name="Show in graph").click()
@@ -281,7 +303,8 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
         if v["name"] == "Priya":
             stack.http.delete(f"/api/v1/voices/{v['id']}")
     return [("meetings: imported 2-voice recording -> Whisper transcript with 2 speakers -> named in the UI -> "
-             "summarised on this PC (fake local AI) -> stand-up format -> question answered -> graph: transcript, summary, person, "
+             "summarised on this PC (fake local AI) -> stand-up format -> question answered -> cut before the last line and "
+             "put back -> graph: transcript, summary, person, "
              "back to the list -> exported")]
 
 

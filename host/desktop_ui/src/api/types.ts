@@ -49,7 +49,10 @@ export interface MeetingList {
     summary_progress: Record<string, { part: number; parts: number }>; recording: { id: string; recorded_s: number }[];
   };
 }
-export interface MeetingDetail extends Meeting { speakers: Speaker[]; segments: Segment[]; summary: MeetingSummary | null }
+export interface MeetingDetail extends Meeting {
+  speakers: Speaker[]; segments: Segment[]; summary: MeetingSummary | null;
+  cut_s?: number; // seconds of audio a cut removed (kept, can be put back)
+}
 export interface MeetingHit {
   meeting_id: string; kind: string; start_s: number; speaker: string; text: string; snippet: string; title: string;
   date: string; at: string;
