@@ -144,6 +144,18 @@ def test_old_meetings_and_remembered_voices_are_upgraded(manager, tmp_path) -> N
     assert names["S2"] == ("Ana", True)
 
 
+def test_lines_too_short_for_a_voiceprint_do_not_redo_the_upgrade(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    pcm, segs = tone_meeting([200, 500, 200])
+    segs.append((7.05, 7.35, "Yes."))  # 0.3 s: too short for the speaker model, so it keeps no voiceprint
+    vp = ToneVoiceprints()
+    svc = _svc(manager, tmp_path, segs, vp)
+    mid = svc.import_audio(_wav(tmp_path / "a.wav", pcm), "Sync")
+    assert svc.wait_idle(30)
+    assert svc.repo.segments(mid, with_embeddings=True)[-1]["embedding"] is None
+    made = vp.embedded
+    assert svc.reembed_all() == 0 and vp.embedded == made  # nothing to upgrade, at this start or any later one
+
+
 def test_a_broken_model_falls_back_to_mfcc(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
     class Broken(ToneVoiceprints):
         def embed(self, audio):  # type: ignore[no-untyped-def]

@@ -56,6 +56,7 @@ from .obsidian import ObsidianVault
 from .store import MeetingRepo, speaker_label
 from .summarize import Yielded, clean, transcript_lines
 from .summarize import summarize as summarize_local
+from .voice_embed import MIN_S as VOICEPRINT_MIN_S
 from .voice_embed import VoiceEmbedder
 
 log = logging.getLogger("pip.meetings")
@@ -222,6 +223,14 @@ def cut_length(path: Path) -> float:
     """Seconds of audio that were cut off this recording (0 = none)."""
     tail = path.with_suffix(CUT_SUFFIX)
     return round(tail.stat().st_size / (SR * 2), 2) if tail.exists() else 0.0
+
+
+def _needs_voiceprint(seg: dict[str, Any], dim: int) -> bool:
+    """A line whose voiceprint is from the old features, or missing although the speaker model could make one. Lines
+    too short for the model (under MIN_S) never get one - without this they made the upgrade redo their meeting at
+    every start."""
+    e = seg["embedding"]
+    return len(e) != dim if e else seg["end_s"] - seg["start_s"] >= VOICEPRINT_MIN_S + 0.1
 
 
 def end_sentences(segments: list[dict[str, Any]]) -> None:
@@ -789,7 +798,7 @@ class MeetingService:
         for m in self.repo.list():
             segs = self.repo.segments(m["id"], with_embeddings=True)
             path = Path(m.get("audio_path") or "")
-            if not segs or not path.exists() or all(s["embedding"] and len(s["embedding"]) == dim for s in segs):
+            if not segs or not path.exists() or not any(_needs_voiceprint(s, dim) for s in segs):
                 continue
             total = max(0.0, (path.stat().st_size - 44) / (SR * 2))
             audio = self._read(path, 0.0, total)
