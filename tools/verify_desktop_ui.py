@@ -260,28 +260,34 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_role("menuitem", name="Transcribe again", exact=False).click()
     page.get_by_label("Speech model").wait_for()
     page.get_by_role("button", name="Cancel").click()
-    # Recording menu -> Cut the recording at…: the meeting "ended" before the last line; then put the cut part back
-    at = int(m["segments"][-1]["start_s"])
+    # Recording menu -> Trim the recording…: the meeting "started" after the first line and "ended" before the last;
+    # the lines kept move to the new start; then undo the trim
+    import math
+    start, end = math.ceil(m["segments"][0]["end_s"]), int(m["segments"][-1]["start_s"])
     page.get_by_role("button", name="Recording", exact=True).click()
-    page.get_by_role("menuitem", name="Cut the recording at", exact=False).click()
-    for label, v in (("hours", 0), ("minutes", at // 60), ("seconds", at % 60)):
-        page.get_by_label(label, exact=True).fill(str(v))
-    page.get_by_text("(1 line)").wait_for()
+    page.get_by_role("menuitem", name="Trim the recording", exact=False).click()
+    for edge, sec in (("started", start), ("ended", end)):
+        for unit, v in (("hours", 0), ("minutes", sec // 60), ("seconds", sec % 60)):
+            page.get_by_label(f"The meeting {edge} at {unit}", exact=True).fill(str(v))
+    page.get_by_text("takes off the first", exact=False).wait_for()
     page.get_by_text("Last line kept").wait_for()
-    page.screenshot(path=str(OUT / "1440x900/meeting_cut.png"))
-    page.get_by_role("button", name="Cut here").click()
+    page.screenshot(path=str(OUT / "1440x900/meeting_trim.png"))
+    page.get_by_role("button", name="Trim", exact=True).click()
+
     def now() -> dict:  # type: ignore[type-arg]
         return stack.http.get(f"/api/v1/meetings/{mid}").json()  # type: ignore[no-any-return]
-    stack.wait(lambda: now()["status"] == "READY" and now()["cut_s"] > 0, 30, "recording cut")
-    cut = stack.http.get(f"/api/v1/meetings/{mid}").json()
-    assert len(cut["segments"]) == len(m["segments"]) - 1 and cut["duration_s"] == at, (len(cut["segments"]), cut["duration_s"])
+    stack.wait(lambda: (x := now())["status"] == "READY" and not x["trimming"] and x["trimmed"]["end_s"] > 0, 30, "recording trimmed")
+    cut = now()
+    assert len(cut["segments"]) == len(m["segments"]) - 2 and cut["duration_s"] == end - start, (len(cut["segments"]), cut["duration_s"])
+    assert cut["segments"][0]["start_s"] < 1.0, cut["segments"][0]  # moved to the new start
     assert any(s["name"] == "Priya" for s in cut["speakers"])
     page.get_by_text("set aside)", exact=False).wait_for()
     page.get_by_role("button", name="Recording", exact=True).click()
-    page.get_by_role("menuitem", name="Put the cut part back", exact=False).click()
-    stack.wait(lambda: (x := now())["status"] == "READY" and x["cut_s"] == 0 and x["summary_status"] == "READY", 240,
-               "cut part back, transcribed and summarised again")
-    assert len(stack.http.get(f"/api/v1/meetings/{mid}").json()["segments"]) == len(m["segments"])
+    page.get_by_role("menuitem", name="Undo the trim", exact=False).click()
+    stack.wait(lambda: (x := now())["status"] == "READY" and x["trimmed"] == {"start_s": 0, "end_s": 0}
+               and x["summary_status"] == "READY", 240, "trim undone, transcribed and summarised again")
+    back = now()
+    assert len(back["segments"]) == len(m["segments"]) and back["started_at"] == m["started_at"]
     # Graph tab: the meeting, its summary and Priya are nodes; meeting -> transcript, summary, person -> back to the list
     page.get_by_role("button", name="More").click()
     page.get_by_role("menuitem", name="Show in graph").click()
@@ -303,8 +309,8 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
         if v["name"] == "Priya":
             stack.http.delete(f"/api/v1/voices/{v['id']}")
     return [("meetings: imported 2-voice recording -> Whisper transcript with 2 speakers -> named in the UI -> "
-             "summarised on this PC (fake local AI) -> stand-up format -> question answered -> cut before the last line and "
-             "put back -> graph: transcript, summary, person, "
+             "summarised on this PC (fake local AI) -> stand-up format -> question answered -> trimmed at both ends and "
+             "undone -> graph: transcript, summary, person, "
              "back to the list -> exported")]
 
 

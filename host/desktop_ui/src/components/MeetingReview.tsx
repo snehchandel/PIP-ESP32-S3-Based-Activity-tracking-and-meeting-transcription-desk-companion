@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Bot, Check, ClipboardCopy, Cpu, Download, FolderOpen, LayoutTemplate, Loader2, MoreHorizontal,
-  Pencil, RefreshCw, Scissors, Search, Sparkles, Trash2, UserPlus, Users, Waypoints } from "lucide-react";
+  Pencil, Play, RefreshCw, Scissors, Search, Sparkles, Trash2, UserPlus, Users, Waypoints } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
@@ -26,7 +26,8 @@ const RATIO_KEY = "pip.review.ratio";
 type Engine = "local" | "kimi" | "other";
 const ENGINES: Record<Engine, string> = { local: "On this PC", kimi: "Kimi", other: "Another AI" };
 
-export function StatusBadge({ m }: { m: { status: string; progress: number } }) {
+export function StatusBadge({ m }: { m: { status: string; progress: number; trimming?: boolean } }) {
+  if (m.trimming) return <Badge tone="amber"><Loader2 size={11} className="animate-spin" aria-hidden />Trimming</Badge>;
   if (m.status === "RECORDING") return <Badge tone="amber"><span className="h-2 w-2 animate-pulse rounded-full bg-[#c0392b]" />Recording</Badge>;
   if (m.status === "TRANSCRIBING") return <Badge tone="amber"><Loader2 size={11} className="animate-spin" aria-hidden />Transcribing {Math.round(m.progress * 100)}%</Badge>;
   if (m.status === "QUEUED") return <Badge>Waiting to transcribe</Badge>;
@@ -158,45 +159,86 @@ function RetranscribeDialog({ m, open, onOpenChange, onDone }: { m: MeetingDetai
   );
 }
 
-/** The recording ran on after the meeting ended: keep only the part up to a time the user picks. */
-function CutDialog({ m, at, open, onOpenChange, onDone }: { m: MeetingDetail; at: number; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
-  const { run } = useLive();
-  const split = (sec: number) => { const s = Math.max(0, Math.floor(sec)); return [String(Math.floor(s / 3600)), String(Math.floor(s / 60) % 60), String(s % 60)]; };
-  const [hms, setHms] = useState(() => split(at > 0 ? at : m.duration_s)); // mounted on open: starts at the playback position
-  const [busy, setBusy] = useState(false);
-  const set = (sec: number) => setHms(split(sec));
-  const [h, mi, s] = hms.map((x) => Number(x) || 0);
-  const sec = h * 3600 + mi * 60 + s;
-  const ok = sec >= 1 && sec <= m.duration_s - 1;
-  const last = [...m.segments].reverse().find((x) => x.start_s < sec);
-  const dropped = m.segments.filter((x) => x.start_s >= sec).length;
-  const field = (i: number, label: string, max: number) => (
+const toHms = (sec: number) => { const s = Math.max(0, Math.floor(sec)); return [String(Math.floor(s / 3600)), String(Math.floor(s / 60) % 60), String(s % 60)]; };
+const fromHms = (v: string[]) => (Number(v[0]) || 0) * 3600 + (Number(v[1]) || 0) * 60 + (Number(v[2]) || 0);
+
+function TimeFields({ label, value, onChange, at, onListen }: {
+  label: string; value: string[]; onChange: (v: string[]) => void; at: number; onListen: () => void;
+}) {
+  const field = (i: number, unit: string, max: number) => (
     <label className="flex items-center gap-1 text-sm text-muted">
-      <Input aria-label={label} type="number" min={0} max={max} value={hms[i]} className="h-9 w-16 text-center tabular"
-        onChange={(e) => setHms((v) => v.map((x, j) => (j === i ? e.target.value : x)))} />{label[0]}
+      <Input aria-label={`${label} ${unit}`} type="number" min={0} max={max} value={value[i]} className="h-9 w-16 text-center tabular"
+        onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))} />{unit[0]}
     </label>);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Cut the recording"
-      description="The meeting ended before the recording did? Keep only the part up to this time. The lines after it are removed and the note is written again; names you gave stay. The cut-off audio is kept, so you can put it back.">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-40 text-sm font-semibold">{label}</span>
+      {field(0, "hours", 23)}{field(1, "minutes", 59)}{field(2, "seconds", 59)}
+      <Button size="sm" variant="ghost" disabled={at <= 0} title="Where the player is now" onClick={() => onChange(toHms(at))}>
+        Player position{at > 0 && ` (${clock(at)})`}</Button>
+      <Button size="sm" variant="ghost" onClick={onListen}><Play size={13} aria-hidden /> Listen</Button>
+    </div>);
+}
+
+/** The recording started before the meeting or ran on after it: keep only the part between two times the user picks.
+    The strip shows where people spoke (gaps stand out), the kept part in colour; a click on it moves the nearer edge. */
+function TrimDialog({ m, at, seek, onOpenChange, onDone }: {
+  m: MeetingDetail; at: number; seek: (t: number) => void; onOpenChange: (o: boolean) => void; onDone: () => void;
+}) {
+  const { run } = useLive();
+  const [from, setFrom] = useState(() => toHms(0)); // mounted on open
+  const [to, setTo] = useState(() => toHms(m.duration_s));
+  const [busy, setBusy] = useState(false);
+  const total = m.duration_s;
+  const start = fromHms(from);
+  const end = Math.min(fromHms(to), total);
+  const endOpen = fromHms(to) >= Math.floor(total); // the end field shows the recording's end: nothing cut there
+  const problem = start >= total ? `The start must be before ${clock(total)}.` : fromHms(to) > Math.ceil(total) ? `The recording is only ${clock(total)} long.`
+    : end - start < 5 ? "Keep at least 5 seconds: the start must come before the end." : start < 1 && endOpen ? "Nothing to trim yet: pick a later start or an earlier end." : "";
+  const keptLines = m.segments.filter((x) => x.end_s > start && x.start_s < (endOpen ? Infinity : end));
+  const before = m.segments.filter((x) => x.end_s <= start).length;
+  const after = endOpen ? 0 : m.segments.filter((x) => x.start_s >= end).length;
+  const lines = (n: number) => `${n} ${n === 1 ? "line" : "lines"}`;
+  const pct = (t: number) => `${(Math.min(total, Math.max(0, t)) / Math.max(total, 1)) * 100}%`;
+  const strip = (e: React.MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const t = ((e.clientX - r.left) / r.width) * total;
+    if (Math.abs(t - start) <= Math.abs(t - end)) setFrom(toHms(t)); else setTo(toHms(t));
+  };
+  return (
+    <Dialog open onOpenChange={onOpenChange} title="Trim the recording"
+      description="Recording started before the meeting, or ran on after it? Keep only the part in between. The lines outside are removed, the rest keep their speakers and names, and the note is written again. The trimmed audio is kept, so you can undo this.">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold">The meeting ended at</span>
-          {field(0, "hours", 23)}{field(1, "minutes", 59)}{field(2, "seconds", 59)}
-          {at > 0 && <Button size="sm" variant="ghost" onClick={() => set(at)}>Use the playback position ({clock(at)})</Button>}
+        <TimeFields label="The meeting started at" value={from} onChange={setFrom} at={at} onListen={() => seek(start)} />
+        <TimeFields label="The meeting ended at" value={to} onChange={setTo} at={at} onListen={() => seek(Math.max(0, end - 8))} />
+        <div role="presentation" title="Where people spoke. Click to move the nearer edge." onClick={strip}
+          className="relative h-9 cursor-pointer overflow-hidden rounded-lg border border-line bg-paper-2">
+          {m.segments.map((x) => <span key={x.id} className="absolute top-2 h-5 rounded-[1px]"
+            style={{ left: pct(x.start_s), width: `max(1px, calc(${pct(x.end_s)} - ${pct(x.start_s)}))`, background: speakerColor(x.speaker_key) }} />)}
+          <span className="absolute inset-y-0 left-0 bg-paper/80" style={{ width: pct(start) }} />
+          <span className="absolute inset-y-0 right-0 bg-paper/80" style={{ left: pct(end) }} />
+          <span className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: pct(start) }} aria-hidden />
+          <span className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `calc(${pct(end)} - 2px)` }} aria-hidden />
         </div>
-        <p className="text-sm tabular" role="status">{ok
-          ? <>Keeps <b>{clock(sec)}</b> of {clock(m.duration_s)} and cuts off the last <b>{clock(m.duration_s - sec)}</b>{m.segments.length > 0 && <> ({dropped} {dropped === 1 ? "line" : "lines"})</>}.</>
-          : <span className="text-[#8a3b2e]">Pick a time between 0:01 and {clock(m.duration_s - 1)}.</span>}</p>
-        {ok && last && <p className="rounded-lg bg-paper-2 px-3 py-2 text-sm"><span className="text-xs text-muted">Last line kept · [{clock(last.start_s)}]</span><br />{last.text}</p>}
+        <div className="flex justify-between text-[11px] text-muted tabular"><span>0:00</span><span>{clock(total)}</span></div>
+        <p className="text-sm tabular" role="status">{problem ? <span className="text-[#8a3b2e]">{problem}</span> : <>
+          Keeps <b>{clock(start)}–{clock(end)}</b> ({clock(end - start)} of {clock(total)})
+          {start >= 1 && <>; takes off the first <b>{clock(start)}</b>{m.segments.length > 0 && ` (${lines(before)})`}</>}
+          {!endOpen && <>; takes off the last <b>{clock(total - end)}</b>{m.segments.length > 0 && ` (${lines(after)})`}</>}.</>}</p>
+        {!problem && keptLines.length > 0 && <div className="grid gap-2 sm:grid-cols-2">
+          {[["First line kept", keptLines[0]], ["Last line kept", keptLines[keptLines.length - 1]]].map(([k, x]) => typeof x === "object" && (
+            <p key={String(k)} className="rounded-lg bg-paper-2 px-3 py-2 text-sm"><span className="text-xs text-muted">{String(k)} · [{clock(x.start_s)}]</span><br />
+              <span className="line-clamp-2">{x.text}</span></p>))}
+        </div>}
         <div className="flex justify-end gap-2">
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" disabled={busy || !ok} onClick={async () => {
+          <Button variant="primary" disabled={busy || !!problem} onClick={async () => {
             setBusy(true);
-            await run(() => api.cutMeeting(m.id, sec));
+            await run(() => api.trimMeeting(m.id, start, endOpen ? null : end));
             setBusy(false);
             onOpenChange(false);
             onDone();
-          }}>{busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Scissors size={14} aria-hidden />} Cut here</Button>
+          }}>{busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Scissors size={14} aria-hidden />} Trim</Button>
         </div>
       </div>
     </Dialog>
@@ -305,7 +347,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [engine, setEngine] = useState<Engine>("local");
   const [pane, setPane] = useState<"transcript" | "summary">("transcript");
-  const [dlg, setDlg] = useState<"" | "delete" | "handoff" | "redo" | "speakers" | "cut">("");
+  const [dlg, setDlg] = useState<"" | "delete" | "handoff" | "redo" | "speakers" | "trim">("");
   const [templates, setTemplates] = useState<SummaryTemplate[]>([]);
   const [copied, setCopied] = useState("");
   const [ratio, setRatio] = useState(() => Number(localStorage.getItem(RATIO_KEY)) || 0.42);
@@ -370,7 +412,8 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   if (!data) return <div className="p-6"><Empty>Loading…</Empty></div>;
   const m: MeetingDetail = liveProgress ? { ...data, status: "TRANSCRIBING", progress: meetingEvt.progress ?? data.progress } : data;
   const act = async (k: string, fn: () => Promise<unknown>) => { setBusy(k); await run(fn); setBusy(null); reload(); };
-  const ready = m.status === "READY";
+  const ready = m.status === "READY" && !m.trimming;
+  const aside = (m.trimmed?.start_s ?? 0) + (m.trimmed?.end_s ?? 0);
   const summarizing = m.summary_status === "QUEUED" || m.summary_status === "SUMMARIZING";
   const part = meetingEvt.id === id && meetingEvt.summary_parts ? { part: meetingEvt.summary_part ?? 0, parts: meetingEvt.summary_parts } : null;
   const copy = async (what: string, text: string) => { if (await copyText(text)) { setCopied(what); window.setTimeout(() => setCopied(""), 1800); } };
@@ -403,10 +446,10 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
           { label: "Show in folder", hint: "Open the folder with the audio file", onSelect: () => void run(() => api.openFolder(m.id)) },
           { label: "Download audio (WAV)", href: api.meetingAudioUrl(m.id, true), download: true },
           { label: "Transcribe again…", hint: "Another speech model or language", disabled: !["READY", "FAILED"].includes(m.status), onSelect: () => setDlg("redo") },
-          { label: <span className="flex items-center gap-1.5"><Scissors size={13} /> Cut the recording at…</span>, hint: "The meeting ended before the recording did",
-            disabled: !["READY", "FAILED"].includes(m.status), onSelect: () => setDlg("cut") },
-          ...((m.cut_s ?? 0) > 0 ? [{ label: `Put the cut part back (${clock(m.cut_s ?? 0)})`, hint: "Transcribes the whole recording again",
-            disabled: !["READY", "FAILED"].includes(m.status), onSelect: () => void act("uncut", () => api.uncutMeeting(m.id)) }] : [])]} />
+          { label: <span className="flex items-center gap-1.5"><Scissors size={13} /> Trim the recording…</span>, hint: "Set where the meeting started and ended",
+            disabled: !["READY", "FAILED"].includes(m.status) || m.trimming, onSelect: () => setDlg("trim") },
+          ...(aside > 0 ? [{ label: `Undo the trim (${clock(aside)} set aside)`, hint: "Puts it back and transcribes the whole recording again",
+            disabled: !["READY", "FAILED"].includes(m.status) || m.trimming, onSelect: () => void act("untrim", () => api.untrimMeeting(m.id)) }] : [])]} />
         <ToolButton onClick={() => setDlg("speakers")} disabled={!ready}><Users size={13} aria-hidden /> Speakers ({m.speakers.length})</ToolButton>
         <div className="relative ml-auto w-44">
           <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
@@ -418,7 +461,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
       </div>
       {m.status !== "RECORDING" && (
         <div className="flex items-center gap-2 border-b border-line py-2">
-          <audio ref={audio} controls preload="metadata" className="h-8 min-w-0 flex-1" src={api.meetingAudioUrl(m.id)}
+          <audio ref={audio} controls preload="metadata" className="h-8 min-w-0 flex-1" src={api.meetingAudioUrl(m.id, false, `${m.duration_s}:${aside}`)}
             onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} aria-label="Meeting recording" />
           <Select aria-label="Playback speed" value={rate} onChange={(e) => setRate(Number(e.target.value))} className="h-8 w-16 py-0 text-xs">
             {[0.75, 1, 1.25, 1.5, 2].map((r) => <option key={r} value={r}>{r}×</option>)}
@@ -426,7 +469,8 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
           <label className="flex items-center gap-1 text-xs text-muted" title="Scroll the transcript with the audio">
             <input type="checkbox" aria-label="Follow along" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow</label>
         </div>)}
-      {!ready ? <div className="flex-1 p-4 text-sm text-muted">{m.status === "TRANSCRIBING" ? "Transcribing… the transcript appears here when it's done."
+      {!ready ? <div className="flex-1 p-4 text-sm text-muted">{m.trimming ? "Trimming the recording… (a note being written steps aside first)"
+        : m.status === "TRANSCRIBING" ? "Transcribing… the transcript appears here when it's done."
         : m.status === "RECORDING" ? "Recording… the transcript appears here after the meeting." : m.status === "FAILED" ? m.error : "Waiting to transcribe…"}</div>
         : m.segments.length === 0 ? <div className="flex-1 p-4"><Empty>No speech was found in this recording.</Empty></div> : (
           <ol ref={list} onWheel={() => { lastScroll.current = Date.now(); }} onTouchMove={() => { lastScroll.current = Date.now(); }}
@@ -485,7 +529,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
           <Input aria-label="Meeting title" value={title} className="h-auto border-transparent bg-transparent px-1 py-0.5 text-xl font-extrabold tracking-tight hover:border-line"
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => { if (title.trim() && title !== m.title) void act("title", () => api.patchMeeting(m.id, { title: title.trim() })); }} />
-          <p className="px-1 text-sm text-muted">{when(m)} · <span className="tabular">{clock(m.duration_s)}</span>{(m.cut_s ?? 0) > 0 && <> (cut; {clock(m.cut_s ?? 0)} set aside)</>} · {SOURCE[m.source] ?? m.source}
+          <p className="px-1 text-sm text-muted">{when(m)} · <span className="tabular">{clock(m.duration_s)}</span>{aside > 0 && <> (trimmed; {clock(aside)} set aside)</>} · {SOURCE[m.source] ?? m.source}
             {m.gaps_s > 0 && ` · ${Math.round(m.gaps_s)} s lost to link drops`}</p>
         </div>
         {m.archived ? <Badge>Archived</Badge> : null}
@@ -525,7 +569,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
 
       <SummaryHandoff meetingId={m.id} open={dlg === "handoff"} onOpenChange={(o) => setDlg(o ? "handoff" : "")} onSaved={reload} />
       <RetranscribeDialog m={m} open={dlg === "redo"} onOpenChange={(o) => setDlg(o ? "redo" : "")} onDone={reload} />
-      {dlg === "cut" && <CutDialog m={m} at={now} open onOpenChange={(o) => setDlg(o ? "cut" : "")} onDone={reload} />}
+      {dlg === "trim" && <TrimDialog m={m} at={now} seek={seek} onOpenChange={(o) => setDlg(o ? "trim" : "")} onDone={reload} />}
       <SpeakersDialog m={m} open={dlg === "speakers"} onOpenChange={(o) => setDlg(o ? "speakers" : "")} reload={reload} />
       <Dialog open={dlg === "delete"} onOpenChange={(o) => setDlg(o ? "delete" : "")} title="Delete this meeting?"
         description="The recording and its transcript are removed from this PC. This can't be undone.">

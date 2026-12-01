@@ -27,7 +27,7 @@ class MeetingRepo:
         return mid
 
     def update(self, mid: str, **fields: Any) -> bool:
-        allowed = {"title", "ended_at", "duration_s", "status", "progress", "error", "notes", "summary_json", "gaps_s",
+        allowed = {"title", "started_at", "ended_at", "duration_s", "status", "progress", "error", "notes", "summary_json", "gaps_s",
                    "audio_path", "summary_status", "summary_engine", "summary_error", "vault_note", "archived",
                    "archived_at", "speech_model", "summary_template"}
         cols = {k: v for k, v in fields.items() if k in allowed}
@@ -138,15 +138,26 @@ class MeetingRepo:
                 c.execute("INSERT INTO meeting_speakers(meeting_id,key,name,profile_id,auto) VALUES (?,?,?,?,?)",
                           (mid, sp["key"], sp["name"], sp.get("profile_id"), int(bool(sp.get("auto")))))
 
-    def cut_transcript(self, mid: str, at_s: float) -> None:
-        """Drop the lines said after `at_s` (a line running over it ends there) and the speakers who only spoke
-        after it. Speakers the user added by hand keep their place."""
+    def trim_transcript(self, mid: str, start_s: float, end_s: float | None) -> None:
+        """Keep the lines said between `start_s` and `end_s` (None = to the end) and move them to the new start (a
+        line running over an edge is clipped to it); drop the speakers who only spoke outside. Speakers the user added
+        by hand keep their place."""
         with self.db.tx() as c:
-            before = {r[0] for r in c.execute("SELECT DISTINCT speaker_key FROM meeting_segments WHERE meeting_id=?", (mid,))}
-            c.execute("DELETE FROM meeting_segments WHERE meeting_id=? AND start_s>=?", (mid, at_s))
-            c.execute("UPDATE meeting_segments SET end_s=? WHERE meeting_id=? AND end_s>?", (at_s, mid, at_s))
-            after = {r[0] for r in c.execute("SELECT DISTINCT speaker_key FROM meeting_segments WHERE meeting_id=?", (mid,))}
-            for key in before - after:
+            def keys() -> set[str]:
+                return {r[0] for r in c.execute("SELECT DISTINCT speaker_key FROM meeting_segments WHERE meeting_id=?", (mid,))}
+            before = keys()
+            if end_s is not None:
+                c.execute("DELETE FROM meeting_segments WHERE meeting_id=? AND start_s>=?", (mid, end_s))
+                c.execute("UPDATE meeting_segments SET end_s=? WHERE meeting_id=? AND end_s>?", (end_s, mid, end_s))
+            if start_s > 0:
+                c.execute("DELETE FROM meeting_segments WHERE meeting_id=? AND end_s<=?", (mid, start_s))
+                c.execute("UPDATE meeting_segments SET start_s=? WHERE meeting_id=? AND start_s<?", (start_s, mid, start_s))
+                c.execute("UPDATE meeting_segments SET start_s=ROUND(start_s-?,2), end_s=ROUND(end_s-?,2) WHERE meeting_id=?",
+                          (start_s, start_s, mid))
+                first = c.execute("SELECT MIN(idx) FROM meeting_segments WHERE meeting_id=?", (mid,)).fetchone()[0]
+                if first:  # lines are numbered from 0 again (a subquery here would be re-read after each row)
+                    c.execute("UPDATE meeting_segments SET idx=idx-? WHERE meeting_id=?", (first, mid))
+            for key in before - keys():
                 c.execute("DELETE FROM meeting_speakers WHERE meeting_id=? AND key=?", (mid, key))
 
     def set_embeddings(self, rows: list[tuple[int, list[float] | None]]) -> None:

@@ -18,7 +18,7 @@ from ..meetings.graph import build_graph
 from ..meetings.handoff import PROMPT as SUMMARY_PROMPT
 from ..meetings.local_ai import LocalAIError
 from ..meetings.obsidian import DEFAULT_FOLDER, detected_vaults
-from ..meetings.service import SUMMARY_MODES, cut_length
+from ..meetings.service import SUMMARY_MODES, trimmed
 from ..planner import PlannerError
 from .routes_core import svc
 
@@ -35,7 +35,10 @@ def _meeting(req: Request, mid: str) -> dict[str, Any]:
 @router.get("/meetings")
 def list_meetings(req: Request) -> dict[str, Any]:
     s = svc(req)
-    return {"meetings": s.meetings.repo.list(), "status": s.meetings.status()}
+    items = s.meetings.repo.list()
+    for m in items:
+        m["trimming"] = s.meetings.trimming(m["id"])
+    return {"meetings": items, "status": s.meetings.status()}
 
 
 @router.get("/meetings/search")
@@ -173,7 +176,9 @@ def speech_models(req: Request) -> dict[str, Any]:
 def get_meeting(mid: str, req: Request) -> dict[str, Any]:
     m = _meeting(req, mid)
     m["segments"] = svc(req).meetings.repo.segments(mid)
-    m["cut_s"] = cut_length(Path(m["audio_path"])) if m.get("audio_path") else 0.0  # audio a cut removed (can go back)
+    head, tail = trimmed(Path(m["audio_path"])) if m.get("audio_path") else (0.0, 0.0)
+    m["trimmed"] = {"start_s": head, "end_s": tail}  # audio a trim removed before / after the meeting (can go back)
+    m["trimming"] = svc(req).meetings.trimming(mid)
     return m
 
 
@@ -303,29 +308,31 @@ def retranscribe(mid: str, req: Request, body: RetranscribeIn | None = None) -> 
         raise HTTPException(409, str(e)) from e
 
 
-class CutIn(BaseModel):
-    at_s: float = Field(gt=0, le=24 * 3600)  # the meeting really ended here (seconds from the start)
+class TrimIn(BaseModel):
+    start_s: float = Field(default=0.0, ge=0, le=24 * 3600)  # the meeting started here (seconds into the recording)
+    end_s: float | None = Field(default=None, gt=0, le=24 * 3600)  # ...and ended here; None = the end of the recording
 
 
-@router.post("/meetings/{mid}/cut")
-def cut(mid: str, body: CutIn, req: Request) -> dict[str, Any]:
-    """The recording ran on after the meeting: drop the audio and the lines after `at_s`, redo the summary. The
-    cut-off audio is kept beside the recording until `uncut` puts it back (or the meeting is deleted)."""
+@router.post("/meetings/{mid}/trim")
+def trim(mid: str, body: TrimIn, req: Request) -> dict[str, Any]:
+    """The recording started before or ran on after the meeting: keep only `start_s`..`end_s` (the lines kept move to
+    the new start), redo the summary. The trimmed audio is kept beside the recording until `untrim` puts it back (or
+    the meeting is deleted)."""
     _meeting(req, mid)
     try:
-        return svc(req).meetings.cut(mid, body.at_s)
+        return svc(req).meetings.trim(mid, body.start_s, body.end_s)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except RuntimeError as e:
         raise HTTPException(409, str(e)) from e
 
 
-@router.post("/meetings/{mid}/uncut")
-def uncut(mid: str, req: Request) -> dict[str, Any]:
-    """Put the audio a cut removed back and transcribe the whole recording again (names carry over)."""
+@router.post("/meetings/{mid}/untrim")
+def untrim(mid: str, req: Request) -> dict[str, Any]:
+    """Put the audio a trim removed back and transcribe the whole recording again (names carry over)."""
     _meeting(req, mid)
     try:
-        return svc(req).meetings.uncut(mid)
+        return svc(req).meetings.untrim(mid)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except RuntimeError as e:

@@ -40,6 +40,7 @@ export interface Meeting {
   status: MeetingStatus; source: "DEVICE" | "IMPORT" | "PC" | "PHONE" | "APP"; progress: number; error: string | null; notes: string | null;
   gaps_s: number; summary_status: SummaryStatus; summary_engine: string | null; summary_error: string | null;
   vault_note: string | null; archived?: number; summary_template?: string | null; speech_model?: string | null;
+  trimming?: boolean; // a trim is waiting for its turn or running
 }
 export interface MeetingListItem extends Meeting { has_summary: boolean; speaker_names: string[]; segment_count: number }
 export interface MeetingList {
@@ -51,7 +52,7 @@ export interface MeetingList {
 }
 export interface MeetingDetail extends Meeting {
   speakers: Speaker[]; segments: Segment[]; summary: MeetingSummary | null;
-  cut_s?: number; // seconds of audio a cut removed (kept, can be put back)
+  trimmed?: { start_s: number; end_s: number }; // audio a trim took off before / after the meeting (kept, can go back)
 }
 export interface MeetingHit {
   meeting_id: string; kind: string; start_s: number; speaker: string; text: string; snippet: string; title: string;

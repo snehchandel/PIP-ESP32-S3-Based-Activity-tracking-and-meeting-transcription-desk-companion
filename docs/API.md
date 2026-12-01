@@ -81,8 +81,8 @@ limited to private addresses and `.local` names, so it can't vouch for any web s
 | `PATCH /meetings/{id}/actions/{i}` | change an action item's `status`, `owner`, `due_date` |
 | `POST /meetings/import?filename=call.m4a&title=Call` | upload a recording (the request body is the file) |
 | `POST /meetings/{id}/retranscribe` | transcribe again (another model or language) |
-| `POST /meetings/{id}/cut` | `{"at_s": 4500}`: the meeting ended there - drop the audio and lines after it, redo the summary |
-| `POST /meetings/{id}/uncut` | put the cut-off audio back and transcribe the whole recording again |
+| `POST /meetings/{id}/trim` | `{"start_s": 120, "end_s": 4500}` (either may be left out): keep only that part of the recording, redo the summary; the lines kept move to the new start |
+| `POST /meetings/{id}/untrim` | put the trimmed audio back and transcribe the whole recording again |
 | `POST /meetings/{id}/summarize` `{"template": "standup"}` | make the summary again in a chosen format |
 | `GET /meetings/templates` | the summary formats |
 

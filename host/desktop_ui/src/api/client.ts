@@ -169,7 +169,9 @@ export const api = {
     }
     return (await res.json()) as MeetingSummary;
   },
-  meetingAudioUrl: (id: string, download = false) => `${BASE}/meetings/${id}/audio${download ? "?download=true" : ""}`,
+  // `version` changes when the file does (a trim), so the player loads the new one instead of what it cached
+  meetingAudioUrl: (id: string, download = false, version = "") =>
+    `${BASE}/meetings/${id}/audio${download ? "?download=true" : version ? `?v=${encodeURIComponent(version)}` : ""}`,
   importMeeting: async (file: File, title: string): Promise<{ id: string }> => {
     const res = await fetch(`${BASE}/meetings/import?filename=${encodeURIComponent(file.name)}&title=${encodeURIComponent(title)}`,
       { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
@@ -196,9 +198,9 @@ export const api = {
   speechModels: () => req<{ models: SpeechModelOption[]; current: string }>("GET", "/meetings/speech-models"),
   retranscribe: (id: string, model: string | null, speakers: number | null) =>
     req<{ queued: boolean; model: string }>("POST", `/meetings/${id}/retranscribe`, { model, speakers }),
-  cutMeeting: (id: string, at_s: number) =>
-    req<{ queued: boolean; at_s: number; cut_off_s: number }>("POST", `/meetings/${id}/cut`, { at_s }),
-  uncutMeeting: (id: string) => req<{ queued: boolean }>("POST", `/meetings/${id}/uncut`),
+  trimMeeting: (id: string, start_s: number, end_s: number | null) =>
+    req<{ queued: boolean; start_s: number; end_s: number; cut_off_s: number }>("POST", `/meetings/${id}/trim`, { start_s, end_s }),
+  untrimMeeting: (id: string) => req<{ queued: boolean }>("POST", `/meetings/${id}/untrim`),
 
   // recording on this PC
   recordingSources: () => req<RecordingSources>("GET", "/recording/sources"),
