@@ -8,8 +8,8 @@ import { DayPanel, ParkedPanel } from "../components/SidePanels";
 import { fmtTemp } from "../components/WeatherCard";
 import { localTime } from "../lib/utils";
 
-/* Today = the overview (docs/BRAND.md §1): the step in focus is the hero, then today, tomorrow and the parked
-   tangents. The header line carries the small facts PIP's own screen shows: next alarm and the weather. */
+/* Today = the overview (docs/BRAND.md §6): a slim capture bar, the raised step in focus, then today, the parked
+   tangents and tomorrow. The header line carries the small facts PIP's own screen shows: next alarm and the weather. */
 
 const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
@@ -46,7 +46,7 @@ function nextAlarm(alarms: Alarm[], now = new Date()): { when: string; title: st
 
 function Fact({ icon, children, label }: { icon: ReactNode; children: ReactNode; label: string }) {
   return (
-    <span aria-label={label} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1
+    <span aria-label={label} className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-3 py-1
       text-xs font-semibold text-ink-2">{icon}{children}</span>
   );
 }
@@ -61,11 +61,10 @@ export default function TodayView() {
     <>
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+          <p className="eyebrow">
             {new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</p>
-          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight">{greeting}</h1>
-          <p className="mt-0.5 text-sm text-muted">One thing at a time.</p>
-        </div>
+          <h1 className="mt-0.5 text-2xl font-bold tracking-[-0.02em]">{greeting}</h1>
+                  </div>
         <div className="flex flex-wrap gap-2">
           {alarm && <Fact label="Next alarm" icon={<AlarmClock size={13} aria-hidden className="text-accent-ink" />}>
             <span className="tabular">{alarm.when}</span><span className="max-w-40 truncate font-normal text-muted">{alarm.title}</span></Fact>}
@@ -74,8 +73,9 @@ export default function TodayView() {
             {state?.weather?.place && <span className="font-normal text-muted">{state.weather.place}</span>}</Fact>}
         </div>
       </header>
-      <div className="mb-5"><NowFocusing /></div>
+      {/* capture first but slim, then the raised focus card (BRAND.md §6) */}
       <div className="mb-5"><BrainDumpBar /></div>
+      <div className="mb-5"><NowFocusing /></div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <DayPanel title="Today" offset={0} />
         <div className="space-y-5">

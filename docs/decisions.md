@@ -778,6 +778,7 @@ random picks from a library.
   meetings (ADR-039).
 
 ## ADR-047 — Brand: Functionalist style, Terracotta light and Station night dark
+- **Superseded by ADR-048** (cool Zinc + Indigo brand). Kept for the record.
 - **Problem:** the desktop app had grown its look screen by screen: an ivory/amber palette, ~60 inline hex colours
   (error reds, success greens, calendar violets), no dark mode and no written rules, so every new view drifted.
 - **Choice (the user's, after comparing 14 styles and 14 palettes):** the *Functionalist* style (soft rounded
@@ -792,3 +793,24 @@ random picks from a library.
 - **Contrast:** every text pair the app uses is ≥ 4.5:1 in both palettes (the terracotta was darkened from
   `#c4572e` to `#b5502b` so white button text passes).
 - **Not changed:** the 1-bit device UI, the device mirror and meeting speaker colours.
+
+## ADR-048 — Brand: cool Zinc + Indigo, Zinc night dark (replaces ADR-047)
+- **Why:** after living with the warm Terracotta brand for a day the owner wrote a design spec that bans warm
+  backgrounds, terracotta/brown accents, serif type, 0 px corners and heavy dividing lines, and asks for a calm,
+  high-contrast productivity look. Options were compared in a theme explorer (accent, neutrals, font, corners,
+  sidebar style, contrast fixes, light/dark).
+- **Choice (the owner's):** Indigo accent (`#4f46e5`), Zinc neutrals, the Windows system font (Segoe UI Variable;
+  Cascadia Mono for numbers), cards 14 px / controls 8 px / pills round, a filled active sidebar item, and a dark
+  version (Zinc night, indigo `#818cf8`). `docs/BRAND.md` rewritten.
+- **Contrast:** checked with WCAG 2.1. All text passes 4.5:1 except two pairs the owner chose to keep as specified:
+  completed items (`done` `#a1a1aa`, 2.6:1) and green status text (`ok` `#16a34a`, 3.3:1 on white). Both always
+  come with a second cue (strikethrough + check, a dot). The light danger red was darkened to `#b91c1c` so error text
+  on its soft fill passes.
+- **How:** same token names as ADR-047 (new: `ink-3`, `done`, `line-strong`, `shadow-raised`), so most components
+  changed by value only; `rounded-xl` is remapped to 8 px and `rounded-2xl` to 14 px in `@theme`; `primary`
+  buttons became solid accent and `outline` transparent with a stronger border. Today: slim 40 px capture bar first,
+  then the raised focus card (eyebrow, 18 px step, step bars in the text column, Done/Pause, metadata pills, a
+  2 px/4 px timer ring), Today rows with hover play-to-focus and checked done rows, dashed parked cards with a hover
+  "Move to today". The link status moved from the bottom of the sidebar to right under the menu.
+- **Not changed:** the device UI, the device mirror, meeting speaker colours, the dark/light switch (ADR-047).
+

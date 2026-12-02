@@ -1,129 +1,130 @@
 # PIP brand guidelines
 
 PIP is a desk companion for people whose attention wanders. The brand has one job: make the next small step feel
-calm, obvious and doable. Everything below serves that job. Decision record: ADR-047 in `docs/decisions.md`.
+calm, obvious and doable. Everything below serves that job. Decision record: ADR-048 in `docs/decisions.md`
+(it replaced the warm Terracotta brand of ADR-047).
 
-**Style: Functionalist.** Warm, tidy and made to last, like a well-built desk appliance: soft rounded controls, a
-round dial for time, small dots that say what a thing is, and nothing on the screen that does not do a job.
-**Light palette: Terracotta.** **Dark palette: Station night**, the space station PIP lives in on its own screen.
+**Look:** cool, calm and high-contrast, a productivity tool that gets out of the way.
+**Light palette: Zinc + Indigo.** **Dark palette: Zinc night** (the same roles on near-black zinc, a lighter indigo).
 
 ---
 
 ## 1. Principles
 
-1. **One thing at a time.** Each screen has one clear hero (on Today it is the step in focus and its dial). Everything
-   else is quieter: smaller, greyer, further down.
-2. **Form follows function.** No decoration for its own sake. A colour, a line or a shape is there because it
-   carries meaning or helps the eye find something.
-3. **Colour is a signal, not wallpaper.** The accent appears only where something is live or needs you: the running
-   timer, the main action, today's date, the next alarm. Most of the screen is ink on warm paper.
-4. **Built like an object.** Surfaces sit on a calm grid, corners are soft and the same everywhere, controls look
-   pressable. The app should feel like a companion device on your desk, not a website.
-5. **Kind, never loud.** Copy is short and warm ("Nothing here. That's okay."), errors say what to do next, no
-   exclamation marks on system messages, no guilt.
-6. **PIP is the playful part.** The robot mascot carries the humour and personality; the layout stays serious so
-   the mascot can be the one that's funny.
+1. **One thing at a time.** Each screen has one focal point. On Today it is the step in focus: the only raised card,
+   with the timer ring. Quick capture is deliberately slim so it never competes with it.
+2. **Calm by default, colour as a signal.** Neutral zinc greys carry the layout; indigo marks the one main action,
+   the running timer and the active place you are in. Green only means done or linked.
+3. **Quiet structure.** Light 1 px borders and spacing do the dividing, not heavy lines. Rows show their actions on
+   hover, so a list reads as a list first.
+4. **Numbers never jump.** Timers, times and counts use tabular figures in a mono face.
+5. **Kind, never loud.** Short, warm copy ("Nothing here. That's okay."), errors say what to do next, no exclamation
+   marks, no guilt about unfinished tasks.
+6. **PIP is the playful part.** The robot carries the humour; the interface stays plain so the mascot can shine.
 
-## 2. Colour
+## 2. Never
 
-Colours are named by **job**, not by hue, so the same component works in both palettes. In code they are Tailwind
-tokens defined in `host/desktop_ui/src/index.css` (`bg-paper`, `text-muted`, `bg-accent`, ...). Never write a hex
-value in a component; if a job is missing, add a token here and in `index.css`.
+- Warm beige, parchment, cream or off-white backgrounds.
+- Terracotta, rust, burnt orange or brown accents.
+- Serif fonts anywhere in the interface.
+- Sharp 0 px corners on cards, buttons or inputs.
+- Heavy dark structural lines dividing every section.
+- A colour written inline in a component: add a token with a job instead.
+- Another company's look, logo, product names or fonts; film or game characters as PIP's friends (ADR-025).
 
-| Token | Job | Terracotta (light) | Station night (dark) |
+## 3. Colour
+
+Colours are named by **job**, so one component works in both palettes. They are Tailwind tokens in
+`host/desktop_ui/src/index.css` (`bg-paper`, `text-muted`, `bg-accent`, ...).
+
+| Token | Job | Zinc + Indigo (light) | Zinc night (dark) |
 |---|---|---|---|
-| `paper` | Page background | `#f6efe8` | `#14181f` |
-| `paper-2` | Sidebar, sunken areas, hover | `#eee4d9` | `#10141a` |
-| `surface` | Cards, inputs, menus | `#fffaf5` | `#1b212b` |
-| `ink` | Main text, primary buttons, selected nav | `#2e221b` | `#e8e2d0` |
-| `ink-2` | Secondary text, ghost buttons | `#4a3a30` | `#c9c3b3` |
-| `muted` | Labels, captions, metadata | `#73604f` | `#8a93a3` |
-| `line` | Borders and dividers | `#e5d6c7` | `#2c3340` |
-| `accent` | The one signal: live timer, main action, today | `#b5502b` | `#ffb000` |
-| `accent-hover` | Accent button hover | `#9c4424` | `#ffc233` |
-| `on-accent` | Text on an accent fill | `#ffffff` | `#14181f` |
-| `accent-soft` | Accent tint behind text (alarm banner, tags) | `#f6ddd0` | `#3a2f12` |
-| `accent-line` | Border of an accent-soft panel | `#ecc3ae` | `#5c4a17` |
-| `accent-ink` | Accent-coloured text | `#8a3517` | `#ffcf66` |
-| `ok` | Done, linked, success | `#44723c` | `#5fc28a` |
-| `ok-soft` / `ok-line` | Success banner fill / border | `#e3eedd` / `#c3d8ba` | `#15301f` / `#24553a` |
-| `danger` | Errors, delete, recording | `#9b1c2c` | `#ff8a80` |
-| `danger-soft` / `danger-line` | Error banner fill / border | `#f7dfe2` / `#e8b9c0` | `#3a1a1c` / `#6b2a2e` |
-| `event` | Calendar events (not tasks) | `#48619c` | `#8fa3e0` |
-| `event-soft` / `event-line` | Event fill / dashed border | `#e6eaf3` / `#9eadd0` | `#1f2840` / `#3a4a78` |
-| `highlight` | Search matches in transcripts | `#f5e3a3` | `#4a3d10` |
+| `paper` | App canvas; row hover | `#fafafa` | `#09090b` |
+| `paper-2` | Sidebar, quick capture, metadata pills | `#f4f4f5` | `#121214` |
+| `surface` | Cards, inputs, menus | `#ffffff` | `#18181b` |
+| `ink` | Headings, task title, timer digits; the active sidebar item | `#18181b` | `#fafafa` |
+| `ink-2` | Navigation, list items, pill text | `#52525b` | `#d4d4d8` |
+| `ink-3` | Text of outlined buttons (Pause) | `#3f3f46` | `#e4e4e7` |
+| `muted` | Eyebrows, metadata, placeholders | `#71717a` | `#a1a1aa` |
+| `done` | Completed items (with strikethrough and a check) | `#a1a1aa` | `#71717a` |
+| `line` | Card outlines and dividers | `#e4e4e7` | `#27272a` |
+| `line-strong` | Outlined buttons, parked cards (dashed) | `#d4d4d8` | `#3f3f46` |
+| `accent` | Main action, timer ring, focus outline | `#4f46e5` | `#818cf8` |
+| `accent-hover` / `on-accent` | Hover of an accent fill / text on it | `#4338ca` / `#ffffff` | `#a5b4fc` / `#09090b` |
+| `accent-soft` / `accent-line` / `accent-ink` | Highlights, the play button / their border / accent text | `#eef2ff` / `#c7d2fe` / `#4338ca` | `#1e1b4b` / `#3730a3` / `#a5b4fc` |
+| `ok` (+ `-soft`, `-line`) | Done, linked | `#16a34a` | `#4ade80` |
+| `danger` (+ `-soft`, `-line`) | Errors, delete, recording | `#b91c1c` | `#f87171` |
+| `event` (+ `-soft`, `-line`) | Calendar events (not tasks) | `#0369a1` | `#38bdf8` |
+| `highlight` | Search matches in transcripts | `#fef08a` | `#713f12` |
 
-**Contrast** (WCAG 2.1, checked for every text pair the app uses): body text 13:1 and up; `muted` on any
-background ≥ 4.8:1; `on-accent` on `accent` 5.1:1 (light) / 9.7:1 (dark); `ok`, `danger`, `event` and
-`accent-ink` on their soft fills ≥ 4.7:1. Keep it that way: a new pair must reach 4.5:1 for text under 18 px.
+**Contrast** (WCAG 2.1, measured): text on the canvas 17:1; list text 7.7:1; muted text 4.4–4.8:1 (4.4 on the grey
+capture bar and sidebar); white on indigo 6.3:1; dark mode everything ≥ 5.9:1 except `done`.
+**Accepted below 4.5:1, by the owner's choice (ADR-048):** completed items `done` 2.6:1 (light) / 3.7:1 (dark), and
+green status text `ok` 3.3:1 on white (light). They are always paired with a second cue (strikethrough + check
+mark, a green dot), so meaning never depends on reading them. Don't use `done` or `ok` for any other text.
 
 **Rules**
-- At most one accent-filled button per view. Other buttons are ink (primary), outlined or ghost.
-- Accent text (`accent-ink`) marks state ("Step done", "Next alarm 07:00"), never whole paragraphs.
-- Item kinds have fixed dot colours everywhere: task = `ink` square, reminder = `accent` circle, alarm = `accent`
-  ring, calendar event = `event` circle, done = `ok`, parked = hollow `muted` circle.
-- Speaker colours in meetings are a separate, categorical set (`lib/meetingFormat.ts`) and are not brand colours.
-- The dark palette changes the accent from terracotta to amber on purpose: amber readouts are what PIP's station
-  looks like, and amber reads better than terracotta on a dark background.
+- One solid accent button per area: Done / Start / Plan it. Everything else is outlined (`outline`) or ghost.
+- Accent text marks state or an action ("Move to today →"), never paragraphs.
+- Item kinds keep fixed marks: task = small `ink` square, reminder = `accent` dot, alarm = `accent` ring, event =
+  `event` dot, done = green check, parked = a dashed card.
+- Meeting speaker colours (`lib/meetingFormat.ts`) are categorical, not brand colours.
 
-## 3. Type
+## 4. Type, shape, space, depth
 
-- **Family:** the Windows system face, Segoe UI Variable (fallback Segoe UI, system-ui). It is clear at small sizes
-  and costs nothing to ship. Numbers that tick or line up (timers, times, counts, sizes) use tabular figures
-  (`.tabular`); the big timer uses Cascadia Mono.
-- **Scale:** page title 24 px / 800; card title 15 px / 700; body 14 px / 400; label 11–12 px / 600, uppercase with
-  wide tracking (`Label`, card labels); timer 30–56 px tabular.
-- **Case:** sentence case for titles, buttons and menus. Uppercase only for the small labels.
-- Device strings (the 1-bit screen) are a different system: DejaVu bitmap fonts, ASCII + mapped Latin-1 only.
+- **Font:** the Windows system face, Segoe UI Variable (fallback Segoe UI, system-ui). **Mono:** Cascadia Mono
+  (fallback Consolas) with tabular figures for timers, times, dates and counts (`.tabular`, `font-mono`).
+- **Scale:** page greeting 24 px / 700 / −0.02em; focus task title 18 px / 600; card titles 15 px / 700; body and
+  list items 14 px / 400 / line-height 1.5; **eyebrows** 11 px / 600 / uppercase / 0.06em (`.eyebrow`: "NOW · STEP 2
+  OF 5", "TODAY · 3").
+- **Corners:** cards and panels 14 px (`--radius-card`, `rounded-2xl`); buttons, inputs, rows and nav items 8 px
+  (`rounded-lg`, and `rounded-xl` is remapped to 8 px); badges and pills fully round. Never 0 px.
+- **Space:** card padding 20–24 px; 20 px between sections; rows 8 px apart.
+- **Depth:** flat cards with a 1 px `line` border. Only the focus card is raised (`shadow-raised`:
+  `0 4px 12px` zinc at 5 %; dark: black at 35 %). Menus and dialogs may have one soft shadow. No gradients or blur.
 
-## 4. Shape, space and depth
+## 5. Components
 
-- **Corners:** cards 14 px (`--radius-card`), controls and rows 10–12 px (`rounded-xl`), buttons are pills
-  (`rounded-full`), dots and the timer dial are circles. Never mix square and round corners in one component.
-- **Grid:** 4 px base; card padding 20 px; gaps between cards 20 px; rows inside a card 6 px apart.
-- **Depth:** flat. A card is a `surface` on `paper` with a 1 px `line` border and at most a 1 px contact shadow.
-  Menus and dialogs may use one soft shadow. No gradients, glows or glass.
-- **Lines:** 1 px solid for structure, dashed for "not decided yet" (undecided meeting items on the calendar, drop
-  zones).
+- **Buttons** (`components/ui/button.tsx`): `primary` = solid accent; `outline` = transparent, `line-strong` border,
+  `ink-3` text; `ghost` = text only; `danger` = outlined red. Height 32/40/48 px, 8 px corners.
+- **Sidebar** (`AppShell.tsx`): `paper-2` background; the active item is a filled `ink` block with `paper` text
+  (the owner chose filled over the soft pill). **Link status sits right under the menu**: a dot and an eyebrow —
+  green "LINKED" + "PIP device"/"Simulator", grey "STANDALONE / DISCONNECTED", red "SERVICE OFFLINE"
+  (`StatusPill.tsx`). Narrow sidebar: the dot alone.
+- **Timer ring** (`Dial`): 2 px `line` track, 4 px accent arc that empties as the step runs (muted while paused), the
+  time in mono in the middle, a small eyebrow under it (left / paused / idle).
+- **Step bars** (`StepBars`): one short bar per step, done = green, current = accent, to come = `line`. They stay in
+  the text column and end before the ring.
+- **Metadata pills:** `paper-2` fill, `ink-2` text, 11 px, no border: they are not buttons.
+- **Kind marks** (`KindDot`): see §3.
 
-## 5. Signature elements
+## 6. The Today screen
 
-- **The dial.** Time left in a step is shown as a round dial: an `ink` ring that empties as the step runs, the
-  remaining time in the middle, the accent arc while running. It echoes the shrinking time pie on PIP's own screen.
-- **Step segments.** A task's steps are a row of short bars: done = `ok`, current = `accent`, still to come = `line`.
-- **Kind dots.** See the colour rules above; the dot always sits left of the item text.
-- **The PIP mark.** The robot head in `components/PipMark.tsx`: `ink` outline and visor, `surface` face, `accent`
-  antenna ball. It flips with the theme and is never recoloured otherwise, stretched or put on a busy background.
-
-## 6. Voice
-
-- Short, plain and warm. Say what happened and what to do: "Couldn't reach Kimi. Your words are parked; try again
-  in a minute."
-- Encourage without cheering: "Step done", "Nice — one down", not "AMAZING!!!".
-- Empty states reassure: "Nothing here. That's okay."
-- Never blame the user, never use guilt about unfinished tasks.
-- Examples, tests and docs use fictional people and tasks (the repository is public).
+1. Eyebrow date, the greeting, and on the right the next alarm and the weather as small pills.
+2. **Quick capture:** one 40 px row on `paper-2` ("Dump it here…", Review first, Plan it). The planner line only
+   shows when something needs saying.
+3. **Now focusing:** the raised card. Left: eyebrow "NOW · STEP n OF m", the step (18/600), step bars, the actions
+   (running: **Done** solid + **Pause** outlined; paused: **Start/Resume** solid + Done outlined; after a step:
+   Start next step + Break), Open Focus, then the task and minutes as pills. Right: the timer ring.
+4. **Today · n** (wide column): time, kind mark, title. Hover lights the row (`paper`) and shows the actions:
+   **Start focus** (play, accent-soft), move to tomorrow, park. Done rows: green check, `done` text, strikethrough.
+5. **Parked · n**: dashed `line-strong` cards; the meeting a tangent came from as a pill; on hover **Move to today →**
+   (a parked task resumes with its steps; a thought is planned by Kimi first) and ×.
+6. **Tomorrow · n** under Parked. Everything drags between Today, Tomorrow and Parked.
 
 ## 7. Light and dark
 
-- The app follows Windows (light or dark) by default; Settings → Appearance can pin Light or Dark. The choice is
-  kept per PC (`localStorage` key `pip-theme`) and applied before the first paint, so there is no flash.
-- Both palettes use the same token names, so components never check the theme. Images or SVGs that must flip use
-  `currentColor` or `var(--color-…)`.
+The app follows Windows by default; **Settings → General → Appearance** pins Light or Dark (`localStorage`
+`pip-theme`, applied in `index.html` before the first paint). Both palettes share the token names, so components never
+check the theme; SVGs that must flip use `var(--color-…)` (the PIP mark, the meeting graph).
 
-## 8. Using it in code
+## 8. Voice
 
-- Tokens: `index.css` → `@theme` (light) and `:root[data-theme="dark"]` (dark). Components use the token classes
-  only; arbitrary colours like `text-[#8a3b2e]` are not allowed (grep for `\[#` before committing).
-- Building blocks: `components/ui/button.tsx` (variants `primary` ink, `accent`, `outline`, `ghost`, `danger`) and
-  `components/ui/primitives.tsx` (`Card`, `CardTitle`, `Badge`, `Input`, `Label`, `Empty`, `KindDot`, `Dial`).
-- Not covered by this palette: the PIP device mirror (`RlcdMirror.tsx` draws the real board and screen) and speaker
-  colours.
+Short, plain and warm. Say what happened and what to do ("Couldn't reach Kimi. Your words are parked; try again in a
+minute."). Encourage without cheering ("Step done", not "AMAZING!!!"). Empty states reassure. Examples, tests and docs
+use fictional people and tasks (the repository is public).
 
-## 9. Don't
+## 9. Not covered
 
-- Don't copy another company's look, logo, product names or fonts. Inspiration is fine; imitation is not.
-- Don't use the accent for decoration, large backgrounds or more than one main button per view.
-- Don't add a new colour inline; add a token with a job.
-- Don't use shadows, gradients or blur for "polish".
-- Don't draw film or game characters as PIP's friends (ADR-025).
+PIP's own 1-bit screen (DejaVu bitmap fonts, ASCII + mapped Latin-1), the device mirror (`RlcdMirror.tsx` draws the
+real board) and meeting speaker colours.

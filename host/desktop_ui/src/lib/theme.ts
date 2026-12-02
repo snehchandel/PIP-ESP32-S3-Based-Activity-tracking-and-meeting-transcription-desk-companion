@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-/* Light (Terracotta) / dark (Station night), docs/BRAND.md §7. "system" follows Windows. index.html applies the
+/* Light (Zinc + Indigo) / dark (Zinc night), docs/BRAND.md §7. "system" follows Windows. index.html applies the
    saved choice before the first paint; watchSystemTheme() keeps <html data-theme> in step when Windows changes. */
 export type ThemePref = "system" | "light" | "dark";
 const KEY = "pip-theme";

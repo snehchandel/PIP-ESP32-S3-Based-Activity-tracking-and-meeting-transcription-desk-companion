@@ -67,9 +67,10 @@ export function KindDot({ kind, className }: { kind: Kind; className?: string })
   return <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0", KIND_DOT[kind], className)} />;
 }
 
-/** The dial (BRAND.md §5): a ring that empties as the step runs, the time left in the middle. Accent while running. */
-export function Dial({ remainingMs, totalMs, running, label, size = 132, ariaLabel = "Time remaining" }: {
-  remainingMs: number; totalMs: number; running: boolean; label: string; size?: number; ariaLabel?: string;
+/** The timer ring (BRAND.md §5): a 2 px track and a 4 px accent arc that empties as the step runs, the time left in
+    the middle in mono tabular figures. */
+export function Dial({ remainingMs, totalMs, running, label, size = 104, ariaLabel = "Time remaining", caption }: {
+  remainingMs: number; totalMs: number; running: boolean; label: string; size?: number; ariaLabel?: string; caption?: string;
 }) {
   const r = 44;
   const c = 2 * Math.PI * r;
@@ -77,16 +78,16 @@ export function Dial({ remainingMs, totalMs, running, label, size = 132, ariaLab
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-line)" strokeWidth="7" />
-        <circle cx="50" cy="50" r={r} fill="none" stroke={running ? "var(--color-accent)" : "var(--color-ink)"}
-          strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - left)}
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-line)" strokeWidth="2" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={running ? "var(--color-accent)" : "var(--color-muted)"}
+          strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - left)}
           className="transition-[stroke-dashoffset] duration-700" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="tabular font-mono font-semibold leading-none tracking-tight"
-          style={{ fontSize: size * 0.22 }} aria-label={ariaLabel}>{label}</span>
-        <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-          {running ? "left" : "paused"}</span>
+          style={{ fontSize: size * 0.21 }} aria-label={ariaLabel}>{label}</span>
+        <span className="eyebrow mt-1 !text-[10px]">
+          {caption ?? (running ? "left" : "paused")}</span>
       </div>
     </div>
   );
@@ -108,7 +109,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-[-0.02em]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

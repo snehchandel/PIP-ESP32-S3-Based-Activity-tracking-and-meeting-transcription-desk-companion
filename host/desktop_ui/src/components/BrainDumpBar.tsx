@@ -23,21 +23,21 @@ export function BrainDumpBar() {
       setText("");
     }
   };
+  const hint = note ?? (health?.planner_mode === "KIMI" ? null : "AI not set up — add your Kimi key in Settings");
+  // Quick capture stays slim (BRAND.md §6): one 40 px row on the muted fill, so it never competes with Now focusing.
   return (
-    <form className="rounded-[var(--radius-card)] border border-line bg-surface/80 p-3" aria-label="Quick brain dump"
-      onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <div className="flex flex-col gap-2 sm:flex-row">
+    <form aria-label="Quick brain dump" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <div className="flex h-10 items-center gap-1.5 rounded-lg border border-line bg-paper-2 pl-1 pr-1 focus-within:border-accent">
         <label htmlFor="brain-dump-input" className="sr-only">Brain dump</label>
         <Input id="brain-dump-input" value={text} onChange={(e) => setText(e.target.value)} aria-keyshortcuts="N"
+          className="h-9 border-0 bg-transparent focus:border-0 focus-visible:outline-none"
           placeholder="Dump it here… e.g. “Finish Q3 report, also call the dentist, alarm at 3pm”" />
-        <div className="flex gap-2">
-          <Button type="submit" variant="primary" disabled={busy || !text.trim()}>
-            <Sparkles size={16} aria-hidden /> {busy ? "Planning…" : "Plan it"}</Button>
-          <Button onClick={() => nav("/voice", { state: { text } })} disabled={!text.trim()}>Review first</Button>
-        </div>
+        <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => nav("/voice", { state: { text } })}
+          disabled={!text.trim()}>Review first</Button>
+        <Button type="submit" size="sm" variant="primary" className="h-8" disabled={busy || !text.trim()}>
+          <Sparkles size={15} aria-hidden /> {busy ? "Planning…" : "Plan it"}</Button>
       </div>
-      <p className="mt-2 px-1 text-xs text-muted" aria-live="polite">
-        {note ?? (health?.planner_mode === "KIMI" ? "Planner: Kimi AI" : "AI not set up — add your Kimi key in Settings")}</p>
+      <p className={hint ? "mt-1.5 px-1 text-xs text-muted" : "sr-only"} aria-live="polite">{hint}</p>
     </form>
   );
 }

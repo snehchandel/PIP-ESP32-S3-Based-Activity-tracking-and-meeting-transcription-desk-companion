@@ -50,7 +50,7 @@ export function RecordingStrip({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-2 text-sm font-semibold text-danger">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden />{pcRec.paused ? "Paused" : "Recording on this PC"}</span>
-          <span className="tabular text-2xl font-extrabold tracking-tight">{clock(pcRec.seconds ?? 0)}</span>
+          <span className="tabular text-2xl font-bold tracking-[-0.02em]">{clock(pcRec.seconds ?? 0)}</span>
           <div className="min-w-56 flex-1 space-y-1">
             <Meter label="You (microphone)" level={pcRec.mic?.level ?? 0} />
             {pcRec.pc_sound?.on && <Meter label="The call (PC sound)" level={pcRec.pc_sound.level} />}

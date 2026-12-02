@@ -36,7 +36,7 @@ const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] =
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="min-w-0">
-      <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+      <h1 className="text-2xl font-bold tracking-[-0.02em]">{title}</h1>
       <p className="mb-5 mt-1 text-sm text-muted">{hint}</p>
       <div className="grid gap-5 xl:grid-cols-2">{children}</div>
     </section>
@@ -49,7 +49,7 @@ const THEMES: { id: ThemePref; label: string; icon: typeof Users }[] = [
   { id: "dark", label: "Dark", icon: Moon },
 ];
 
-/* Light = Terracotta, dark = Station night (docs/BRAND.md). Kept on this PC only. */
+/* Light = Zinc + Indigo, dark = Zinc night (docs/BRAND.md). Kept on this PC only. */
 function AppearanceCard() {
   const [pref, setPref] = useTheme();
   return (
@@ -63,8 +63,8 @@ function AppearanceCard() {
             <t.icon size={15} aria-hidden /> {t.label}</button>
         ))}
       </div>
-      <p className="mt-3 text-sm text-muted">Light is warm terracotta on paper; dark is Station night, the amber-lit room
-        PIP lives in.</p>
+      <p className="mt-3 text-sm text-muted">Light is calm zinc grey with indigo; dark is the same on near-black, easier on the eyes
+        at night.</p>
     </Card>
   );
 }

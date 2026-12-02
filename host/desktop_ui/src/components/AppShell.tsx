@@ -141,16 +141,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [help, setHelp] = useState(false);
   return (
     <div className="flex min-h-full">
-      <aside aria-label="Sidebar" className="sticky top-0 z-30 flex h-screen w-[68px] shrink-0 flex-col border-r border-line bg-paper/95
-        px-2 py-3 backdrop-blur lg:w-[188px] lg:px-3">
+      <aside aria-label="Sidebar" className="sticky top-0 z-30 flex h-screen w-[68px] shrink-0 flex-col border-r border-line bg-paper-2
+        px-2 py-3 lg:w-[188px] lg:px-3">
         <div className="mb-4 flex items-center gap-2.5 px-1.5">
           <PipMark size={30} />
           <div className="hidden leading-tight lg:block">
-            <p className="text-lg font-black tracking-tight">PIP</p>
+            <p className="text-lg font-bold tracking-[-0.02em]">PIP</p>
             <p className="text-[11px] text-muted">Plan · Focus · Achieve</p>
           </div>
         </div>
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+        <nav aria-label="Main" className="flex flex-col gap-1">
           {nav.map((n, i) => (
             <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-keyshortcuts={String(i + 1)} title={`${n.label} (${i + 1})`}
               className={({ isActive }) => cn("flex items-center justify-center gap-2.5 rounded-xl px-2 py-2.5 text-sm font-semibold lg:justify-start lg:px-3",
@@ -159,8 +159,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-2 space-y-2">
-          {pip.known && <div className="hidden lg:block"><StatusPill /></div>}
+        {/* Link status right under the menu, as in the brand's Today design (BRAND.md §5) */}
+        {pip.known && <div className="mt-4"><StatusPill /></div>}
+        <div className="mt-2 flex-1" />
+        <div className="space-y-2">
           <div className="relative">
             <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} title="Keyboard shortcuts"
               className="flex w-full items-center justify-center gap-2.5 rounded-xl px-2 py-2 text-sm text-muted hover:bg-paper-2 lg:justify-start lg:px-3">

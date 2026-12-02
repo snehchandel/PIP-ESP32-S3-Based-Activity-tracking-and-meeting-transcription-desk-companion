@@ -1,13 +1,18 @@
-import { ArrowRight, Coffee, Pause, Play, SkipForward } from "lucide-react";
+import { ArrowRight, Check, Coffee, Pause, Play, SkipForward } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { fmtMs, useLive, usePip } from "../api/live";
-import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Card, Dial, StepBars } from "./ui/primitives";
 
-/* Today's hero (docs/BRAND.md §1: one thing at a time): the step in focus, its dial and the one button you need
-   right now (start/pause, next step, back from a break). The Focus page owns the step list and the step tools. */
+/* Today's focal point (docs/BRAND.md §6): the step in focus, raised above the rest. Left column: eyebrow, step,
+   step bars, actions and metadata pills; right: the timer ring. The Focus page owns the step list and the tools. */
+
+function Pill({ children }: { children: ReactNode }) {
+  return <span className="max-w-56 truncate rounded-full bg-paper-2 px-2.5 py-0.5 text-[11px] text-ink-2">{children}</span>;
+}
+
 export function NowFocusing() {
   const { state, run } = useLive();
   const pip = usePip();
@@ -20,15 +25,17 @@ export function NowFocusing() {
 
   if (!state || !task) {
     return (
-      <Card aria-label="Now focusing" className="flex flex-wrap items-center gap-5 px-6 py-5">
-        <Dial remainingMs={0} totalMs={1} running={false} label="--:--" size={92} ariaLabel="No timer running" />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Nothing in focus</p>
-          <p className="mt-1 text-lg font-semibold">Pick one thing.</p>
-          <p className="mt-0.5 text-sm text-muted">Dump a thought above{pip.known ? " or hold KEY on PIP" : ""}, then start it
-            from Today or a parked tangent.</p>
+      <Card aria-label="Now focusing" className="p-6 shadow-raised">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
+          <div className="min-w-0">
+            <p className="eyebrow">Now</p>
+            <p className="mt-0.5 text-lg font-semibold">Nothing in focus yet</p>
+            <p className="mt-1 text-sm text-muted">Dump a thought above{pip.known ? " or hold KEY on PIP" : ""}, then pick one
+              thing from Today or Parked.</p>
+            <div className="mt-4">{openFocus}</div>
+          </div>
+          <Dial remainingMs={0} totalMs={1} running={false} label="--:--" ariaLabel="No timer running" caption="idle" />
         </div>
-        {openFocus}
       </Card>
     );
   }
@@ -39,55 +46,64 @@ export function NowFocusing() {
   const running = t.state === "RUNNING";
   const done = state.ui_state === "STEP_DONE";
   const onBreak = state.ui_state === "BREAK";
-  const label = onBreak ? "On a break" : done ? "Step done" : running ? "Now focusing" : t.started ? "Paused" : "Up now";
+  const n = task.steps.length;
+  const eyebrow = onBreak ? "On a break" : done ? "Step done" : step ? `Now · step ${idx + 1} of ${n}` : "All steps done";
   const line = done ? (step ? `Up next: ${step.title}` : `Done: ${state.done_title}`)
     : onBreak ? "Stretch or grab some water." : step?.title ?? "All steps complete.";
   const time = onBreak ? state.break_remaining_ms : t.remaining_ms;
-  const showDial = (step || onBreak) && !done;
+  const showRing = (step || onBreak) && !done;
   const doneCount = task.steps.filter((s) => s.status === "COMPLETED").length;
 
   return (
-    <Card aria-label="Now focusing" className="px-6 py-5">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        {showDial ? (
-          <Dial remainingMs={time} totalMs={onBreak ? Math.max(time, 5 * 60_000) : t.total_ms}
-            running={running || onBreak} label={fmtMs(time)} />
-        ) : (
-          <div className="flex h-[132px] w-[132px] shrink-0 flex-col items-center justify-center rounded-full bg-ok-soft text-ok">
-            <span className="tabular text-3xl font-bold">{doneCount}/{task.steps.length}</span>
-            <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em]">steps done</span>
-          </div>
-        )}
-        <div className="min-w-0 flex-1 basis-72">
-          <p className="truncate text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-            <span className={cn(running && "text-accent-ink", done && "text-ok")}>{label}</span>
-            {" · "}{task.title}</p>
-          <p className="mt-1 text-xl font-bold leading-snug tracking-tight [overflow-wrap:anywhere]">{line}</p>
-          {step && task.steps.length > 1 && (
-            <div className="mt-3 max-w-md">
-              <StepBars total={task.steps.length} current={idx} />
-              <p className="mt-1.5 text-xs text-muted">Step {Math.min(idx + 1, task.steps.length)} of {task.steps.length}
-                {step.duration_min ? ` · ${step.duration_min} min` : ""}</p>
-            </div>
-          )}
+    <Card aria-label="Now focusing" className="p-6 shadow-raised">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
+        <div className="min-w-0">
+          <p className="eyebrow">{eyebrow}</p>
+          <p className="mt-0.5 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{line}</p>
+          {/* the step bars stay in this column and end before the ring */}
+          {step && n > 1 && <div className="mt-3"><StepBars total={n} current={idx} /></div>}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {done ? (
               <>
-                {step && <Button size="sm" variant="accent" onClick={() => run(() => api.timer("next"))}>
+                {step && <Button size="sm" variant="primary" onClick={() => run(() => api.timer("next"))}>
                   <SkipForward size={15} aria-hidden /> Start next step</Button>}
                 <Button size="sm" onClick={() => run(() => api.timer("break"))}><Coffee size={15} aria-hidden /> Break</Button>
               </>
             ) : onBreak ? (
-              <Button size="sm" variant="accent" onClick={() => run(() => api.timer("end-break"))}>I'm back</Button>
+              <Button size="sm" variant="primary" onClick={() => run(() => api.timer("end-break"))}>I'm back</Button>
             ) : step ? (
-              <Button size="sm" variant={running ? "outline" : "accent"} aria-keyshortcuts="Space"
-                onClick={() => run(() => api.timer(running ? "pause" : "start"))}>
-                {running ? <><Pause size={15} aria-hidden /> Pause</> : <><Play size={15} aria-hidden /> {t.started ? "Resume" : "Start"}</>}
-              </Button>
+              running ? (
+                <>
+                  <Button size="sm" variant="primary" aria-label="Mark step done" onClick={() => run(() => api.completeStep(step.id))}>
+                    <Check size={15} aria-hidden /> Done</Button>
+                  <Button size="sm" aria-keyshortcuts="Space" onClick={() => run(() => api.timer("pause"))}>
+                    <Pause size={15} aria-hidden /> Pause</Button>
+                </>
+              ) : (
+                <>
+                  <Button size="sm" variant="primary" aria-keyshortcuts="Space" onClick={() => run(() => api.timer("start"))}>
+                    <Play size={15} aria-hidden /> {t.started ? "Resume" : "Start"}</Button>
+                  <Button size="sm" aria-label="Mark step done" onClick={() => run(() => api.completeStep(step.id))}>
+                    <Check size={15} aria-hidden /> Done</Button>
+                </>
+              )
             ) : null}
             {openFocus}
+            <span className="flex-1" />
+            {/* metadata, not buttons */}
+            <Pill>{task.title}</Pill>
+            {step?.duration_min ? <Pill>{step.duration_min} min</Pill> : null}
           </div>
         </div>
+        {showRing ? (
+          <Dial remainingMs={time} totalMs={onBreak ? Math.max(time, 5 * 60_000) : t.total_ms}
+            running={running || onBreak} label={fmtMs(time)} />
+        ) : (
+          <div className="flex h-[104px] w-[104px] shrink-0 flex-col items-center justify-center rounded-full border-2 border-ok-line text-ok">
+            <span className="tabular font-mono text-2xl font-semibold">{doneCount}/{n}</span>
+            <span className="eyebrow !text-[10px] !text-ok">steps done</span>
+          </div>
+        )}
       </div>
     </Card>
   );
