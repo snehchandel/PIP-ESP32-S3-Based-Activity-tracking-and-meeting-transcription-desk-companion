@@ -16,17 +16,17 @@ import { Badge, Card, Empty, Input, Label } from "./ui/primitives";
    "Open meeting") to edit it in the list. Hover shows a node's neighbours; search finds and centres one. */
 
 const KINDS: Record<GraphNodeKind, { name: string; plural: string; color: string }> = {
-  meeting: { name: "Transcript", plural: "Meetings", color: "#18181b" },
-  summary: { name: "Summary", plural: "Summaries", color: "#e87a1e" },
-  person: { name: "Person", plural: "People", color: "#4d7c5a" },
-  topic: { name: "Topic", plural: "Topics", color: "#6d5fa8" },
+  meeting: { name: "Transcript", plural: "Meetings", color: "var(--color-ink)" },
+  summary: { name: "Summary", plural: "Summaries", color: "var(--color-accent)" },
+  person: { name: "Person", plural: "People", color: "var(--color-ok)" },
+  topic: { name: "Topic", plural: "Topics", color: "var(--color-event)" },
 };
 const TOGGLABLE: GraphNodeKind[] = ["summary", "person", "topic"];
 const LINK_LEN = { summary: 30, attended: 70, topic: 56, mentioned: 84, related: 70 } as const;
 // a summary stays beside its meeting; mentions and related topics pull gently (dashed lines)
 const LINK_STIFF = { summary: 4, attended: 1, topic: 1, mentioned: 0.5, related: 0.4 } as const;
 const DASHED = new Set<string>(["mentioned", "related"]);
-const PAPER = "#faf8f4";
+const PAPER = "var(--color-surface)";
 
 type View = { x: number; y: number; k: number };
 const clampK = (k: number) => Math.min(4, Math.max(0.2, k));
@@ -304,7 +304,7 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
   const tipPos = hover ? s?.get(hover) : undefined;
 
   return (
-    <div ref={box} tabIndex={-1} className="relative h-full w-full overflow-hidden rounded-xl bg-[radial-gradient(#e4ded3_1px,transparent_1px)]
+    <div ref={box} tabIndex={-1} className="relative h-full w-full overflow-hidden rounded-xl bg-[radial-gradient(var(--color-line)_1px,transparent_1px)]
       [background-size:22px_22px] outline-none" onKeyDown={onKey}>
       <svg ref={svg} width={size.w} height={size.h} role="group" aria-label="Meetings graph: meetings, summaries, people and topics"
         className={cn("block touch-none select-none", panning ? "cursor-grabbing" : "cursor-grab")}
@@ -317,7 +317,7 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
               if (!a || !b) return null;
               const on = !!lit && lit.has(e.source) && lit.has(e.target) && (e.source === focusId || e.target === focusId);
               return <line key={e.source + ">" + e.target} x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                stroke={on ? "#6b6760" : "#cdc5b6"} strokeWidth={(on ? 1.8 : 1) / k}
+                stroke={on ? "var(--color-muted)" : "var(--color-line)"} strokeWidth={(on ? 1.8 : 1) / k}
                 strokeDasharray={DASHED.has(e.kind) ? `${4 / k} ${3 / k}` : undefined}
                 opacity={lit ? (on ? 1 : 0.12) : matches ? 0.25 : 0.9} className="transition-opacity duration-150" />;
             })}
@@ -338,12 +338,12 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
                 onPointerEnter={() => { if (!drag.current) setHover(n.id); }} onPointerLeave={() => setHover((h) => (h === n.id ? null : h))}
                 onFocus={() => setHover(n.id)} onBlur={() => setHover((h) => (h === n.id ? null : h))}>
                 <circle r={r + 10} fill="transparent" />
-                <circle className="ring opacity-0" r={r + 5} fill="none" stroke="#e87a1e" strokeWidth={2 / k} strokeDasharray={`${4 / k} ${3 / k}`} />
-                {(isSel || isMatch) && <circle r={r + 4.5} fill="none" stroke="#e87a1e" strokeWidth={(isSel ? 2.5 : 1.6) / k}
+                <circle className="ring opacity-0" r={r + 5} fill="none" stroke="var(--color-accent)" strokeWidth={2 / k} strokeDasharray={`${4 / k} ${3 / k}`} />
+                {(isSel || isMatch) && <circle r={r + 4.5} fill="none" stroke="var(--color-accent)" strokeWidth={(isSel ? 2.5 : 1.6) / k}
                   strokeDasharray={isSel ? undefined : `${3 / k} ${2.5 / k}`} />}
                 <Shape n={n} r={r} k={k} />
                 {showLabel && <text y={r + 13 / k} textAnchor="middle" fontSize={11.5 / k} fontWeight={isSel || n.kind === "meeting" ? 650 : 500}
-                  fill={n.kind === "summary" ? "#9a4a08" : "#18181b"} stroke={PAPER} strokeWidth={3.5 / k} paintOrder="stroke"
+                  fill={n.kind === "summary" ? "var(--color-accent-ink)" : "var(--color-ink)"} stroke={PAPER} strokeWidth={3.5 / k} paintOrder="stroke"
                   strokeLinejoin="round" className="pointer-events-none">{label}</text>}
               </g>
             );
@@ -352,7 +352,7 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
       </svg>
 
       {tip && tipPos && !dragging && !panning && (
-        <div role="tooltip" className="pointer-events-none absolute z-10 max-w-64 rounded-lg border border-line bg-white px-2.5 py-1.5
+        <div role="tooltip" className="pointer-events-none absolute z-10 max-w-64 rounded-lg border border-line bg-surface px-2.5 py-1.5
           text-xs shadow-md" style={{ left: size.w / 2 + view.x + tipPos.x * k, top: size.h / 2 + view.y + (tipPos.y - radius(tip)) * k - 10,
           transform: "translate(-50%, -100%)" }}>
           <p className="font-semibold text-ink">{tip.kind === "summary" ? tip.label.replace(/^Summary · /, "Summary of ") : tip.label}</p>
@@ -363,7 +363,7 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
         </div>
       )}
 
-      <div className="absolute bottom-3 right-3 flex flex-col overflow-hidden rounded-xl border border-line bg-white/90 shadow-sm">
+      <div className="absolute bottom-3 right-3 flex flex-col overflow-hidden rounded-xl border border-line bg-surface/90 shadow-sm">
         <button type="button" className="grid h-9 w-9 place-items-center text-ink-2 hover:bg-paper-2" onClick={() => zoom(1.3)}
           aria-label="Zoom in" title="Zoom in (+)"><ZoomIn size={16} aria-hidden /></button>
         <button type="button" className="grid h-9 w-9 place-items-center border-y border-line text-ink-2 hover:bg-paper-2" onClick={() => zoom(1 / 1.3)}
@@ -404,13 +404,13 @@ function useMeeting(mid: string | null) {
 
 function KindChip({ kind }: { kind: GraphNodeKind }) {
   const Icon = { meeting: FileText, summary: Sparkles, person: User, topic: Tag }[kind];
-  return <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ color: kind === "summary" ? "#9a4a08" : KINDS[kind].color }}>
+  return <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ color: kind === "summary" ? "var(--color-accent-ink)" : KINDS[kind].color }}>
     <Icon size={12} aria-hidden />{KINDS[kind].name}</span>;
 }
 
 function LinkChip({ node, onPick }: { node: GraphNode; onPick: (id: string) => void }) {
   return <button type="button" onClick={() => onPick(node.id)}
-    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-white/70 px-2 py-0.5 text-xs hover:border-ink hover:bg-white">
+    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface/70 px-2 py-0.5 text-xs hover:border-ink hover:bg-surface">
     <Swatch kind={node.kind} /><span className="truncate">{node.label}</span></button>;
 }
 
@@ -458,7 +458,7 @@ function TranscriptPreview({ node, graph, onPick, onOpen, onClose }: PreviewProp
         {people.map((p) => <LinkChip key={p.id} node={p} onPick={onPick} />)}</div>}
       <div className="flex min-h-0 flex-1 flex-col pt-3">
         {!d ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading transcript…</p>
-          : !m ? <p className="text-sm text-[#8a3b2e]">Couldn't load this meeting{d.err ? `: ${d.err}` : ""}.</p>
+          : !m ? <p className="text-sm text-danger">Couldn't load this meeting{d.err ? `: ${d.err}` : ""}.</p>
             : m.status !== "READY" ? <Empty>{m.status === "FAILED" ? `Transcription failed: ${m.error ?? "unknown error"}. Open the meeting to try again.`
               : m.status === "RECORDING" ? "Still recording. The transcript appears here once it's transcribed."
                 : `Transcribing${m.status === "TRANSCRIBING" ? ` (${Math.round(m.progress * 100)}%)` : ""}… the transcript appears here when it's ready.`}</Empty>
@@ -502,7 +502,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-3 pr-1 text-[13px] leading-relaxed">
         {!d ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading summary…</p>
           : !s ? <p className="text-sm text-muted">This summary isn't available any more.</p> : (<>
-            {s.outcome && <p className="rounded-lg bg-amber-soft/60 px-3 py-2"><b>Outcome: </b>{s.outcome}</p>}
+            {s.outcome && <p className="rounded-lg bg-accent-soft/60 px-3 py-2"><b>Outcome: </b>{s.outcome}</p>}
             <p>{s.summary}</p>
             {topics.length > 0 && <div className="flex flex-wrap gap-1.5">{topics.map((t) => <LinkChip key={t.id} node={t} onPick={onPick} />)}</div>}
             {(s.key_points?.length ?? 0) > 0 && <section><Label>Key points</Label>
@@ -512,7 +512,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
             {items.length > 0 && <section><Label>Action items</Label>
               <ul className="space-y-1.5">{items.map((a, i) => {
                 const closed = a.done || (a.status && a.status !== "new");
-                return <li key={i} className={cn("rounded-lg border border-line bg-white/60 px-2.5 py-1.5", closed && "text-muted")}>
+                return <li key={i} className={cn("rounded-lg border border-line bg-surface/60 px-2.5 py-1.5", closed && "text-muted")}>
                   <p className={cn(a.done && "line-through")}>{a.task}</p>
                   <p className="text-[11px] text-muted">{[a.owner, a.due_date ?? a.due, a.status && a.status !== "new" ? a.status : a.done ? "done" : null]
                     .filter(Boolean).join(" · ") || "open"}</p></li>;
@@ -556,14 +556,14 @@ function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
             {meetings.map((m) => {
               const sum = graph.byId.get(`summary:${m.meeting_id}`);
               return (
-                <li key={m.id} className="rounded-xl border border-line bg-white/60">
-                  <button type="button" onClick={() => onPick(m.id)} className="w-full rounded-t-xl px-3 py-2 text-left hover:bg-white">
+                <li key={m.id} className="rounded-xl border border-line bg-surface/60">
+                  <button type="button" onClick={() => onPick(m.id)} className="w-full rounded-t-xl px-3 py-2 text-left hover:bg-surface">
                     <span className="block truncate text-sm font-semibold">{m.label}</span>
                     <span className="text-xs text-muted">{describe(m)}</span>
                   </button>
                   {sum && <button type="button" onClick={() => onPick(sum.id)}
-                    className="flex w-full items-start gap-1.5 rounded-b-xl border-t border-line px-3 py-1.5 text-left text-xs text-ink-2 hover:bg-white">
-                    <Sparkles size={12} className="mt-0.5 shrink-0 text-amber" aria-hidden /><span className="line-clamp-2">{sum.gist || "Summary"}</span></button>}
+                    className="flex w-full items-start gap-1.5 rounded-b-xl border-t border-line px-3 py-1.5 text-left text-xs text-ink-2 hover:bg-surface">
+                    <Sparkles size={12} className="mt-0.5 shrink-0 text-accent" aria-hidden /><span className="line-clamp-2">{sum.gist || "Summary"}</span></button>}
                 </li>);
             })}
           </ul>
@@ -697,7 +697,7 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
               }} />
             {q.trim() && (
               <ul id="graph-found" role="listbox" aria-label="Matching nodes"
-                className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-white p-1 shadow-lg">
+                className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg">
                 {found.length === 0 ? <li className="px-2.5 py-2 text-sm text-muted">Nothing matches “{q.trim()}”.</li>
                   : found.slice(0, 12).map((n, i) => (
                     <li key={n.id} id={`graph-found-${i}`} role="option" aria-selected={i === active}
@@ -710,14 +710,14 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show in the graph">
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-white/60 px-2.5 text-xs font-semibold text-ink-2">
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface/60 px-2.5 text-xs font-semibold text-ink-2">
               <Swatch kind="meeting" /> {KINDS.meeting.plural} <span className="tabular text-muted">{graph?.counts.meeting ?? 0}</span></span>
             {TOGGLABLE.map((k) => (
               <button key={k} type="button" aria-pressed={!hidden.has(k)} onClick={() => toggle(k)}
                 title={hidden.has(k) ? `Show ${KINDS[k].plural.toLowerCase()}` : `Hide ${KINDS[k].plural.toLowerCase()}`}
                 className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors",
                   hidden.has(k) ? "border-dashed border-line bg-transparent text-muted line-through decoration-1"
-                    : "border-line bg-white text-ink-2 hover:border-ink")}>
+                    : "border-line bg-surface text-ink-2 hover:border-ink")}>
                 <Swatch kind={k} /> {KINDS[k].plural} <span className="tabular text-muted no-underline">{graph?.counts[k] ?? 0}</span>
               </button>))}
           </div>
@@ -726,7 +726,7 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
         </div>
         <div className="min-h-0 flex-1">
           {err ? <div className="grid h-full place-items-center"><div className="text-center text-sm">
-            <p className="text-[#8a3b2e]">Couldn't load the graph: {err}</p>
+            <p className="text-danger">Couldn't load the graph: {err}</p>
             <Button size="sm" className="mt-2" onClick={load}>Try again</Button></div></div>
             : !graph ? <p className="grid h-full place-items-center text-sm text-muted"><span className="flex items-center gap-2">
               <Loader2 size={14} className="animate-spin" aria-hidden /> Drawing your meetings…</span></p>

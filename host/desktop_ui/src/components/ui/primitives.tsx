@@ -3,7 +3,7 @@ import type { HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes, ReactNod
 import { cn } from "../../lib/utils";
 
 export function Card({ className, ...p }: HTMLAttributes<HTMLElement>) {
-  return <section className={cn("rounded-[var(--radius-card)] border border-line bg-white/80 p-5 shadow-[0_1px_0_#0000000a]",
+  return <section className={cn("rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[0_1px_0_#0000000a]",
     className)} {...p} />;
 }
 
@@ -16,11 +16,11 @@ export function CardTitle({ children, aside, id }: { children: ReactNode; aside?
   );
 }
 
-type Tone = "neutral" | "amber" | "sage" | "ink";
+type Tone = "neutral" | "accent" | "ok" | "ink";
 const TONES: Record<Tone, string> = {
   neutral: "bg-paper-2 text-ink-2 border-line",
-  amber: "bg-amber-soft text-amber-ink border-[#f2cfae]",
-  sage: "bg-sage-soft text-sage border-[#c9dfcd]",
+  accent: "bg-accent-soft text-accent-ink border-accent-line",
+  ok: "bg-ok-soft text-ok border-ok-line",
   ink: "bg-ink text-paper border-ink",
 };
 
@@ -29,8 +29,8 @@ export function Badge({ tone = "neutral", className, ...p }: HTMLAttributes<HTML
     TONES[tone], className)} {...p} />;
 }
 
-const field = "w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted " +
-  "focus:border-amber focus:outline-none";
+const field = "w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted " +
+  "focus:border-accent focus:outline-none";
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input className={cn(field, "h-10", className)} {...p} />;
@@ -50,6 +50,58 @@ export function Label({ className, ...p }: LabelHTMLAttributes<HTMLLabelElement>
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
+}
+
+/* Kind dots (docs/BRAND.md §2): every item shows what it is with the same small mark everywhere. */
+export type Kind = "task" | "reminder" | "alarm" | "event" | "done" | "parked";
+const KIND_DOT: Record<Kind, string> = {
+  task: "rounded-[2px] bg-ink",
+  reminder: "rounded-full bg-accent",
+  alarm: "rounded-full border-2 border-accent",
+  event: "rounded-full bg-event",
+  done: "rounded-full bg-ok",
+  parked: "rounded-full border-[1.5px] border-muted",
+};
+
+export function KindDot({ kind, className }: { kind: Kind; className?: string }) {
+  return <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0", KIND_DOT[kind], className)} />;
+}
+
+/** The dial (BRAND.md §5): a ring that empties as the step runs, the time left in the middle. Accent while running. */
+export function Dial({ remainingMs, totalMs, running, label, size = 132, ariaLabel = "Time remaining" }: {
+  remainingMs: number; totalMs: number; running: boolean; label: string; size?: number; ariaLabel?: string;
+}) {
+  const r = 44;
+  const c = 2 * Math.PI * r;
+  const left = totalMs > 0 ? Math.max(0, Math.min(1, remainingMs / totalMs)) : 0;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden>
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-line)" strokeWidth="7" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={running ? "var(--color-accent)" : "var(--color-ink)"}
+          strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - left)}
+          className="transition-[stroke-dashoffset] duration-700" />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="tabular font-mono font-semibold leading-none tracking-tight"
+          style={{ fontSize: size * 0.22 }} aria-label={ariaLabel}>{label}</span>
+        <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+          {running ? "left" : "paused"}</span>
+      </div>
+    </div>
+  );
+}
+
+/** A task's steps as short bars: done = ok, current = accent, to come = line (BRAND.md §5). */
+export function StepBars({ total, current }: { total: number; current: number }) {
+  return (
+    <div className="flex gap-1" role="img" aria-label={`Step ${current + 1} of ${total}`}>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={cn("h-1.5 flex-1 rounded-full",
+          i < current ? "bg-ok" : i === current ? "bg-accent" : "bg-line")} />
+      ))}
+    </div>
+  );
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {

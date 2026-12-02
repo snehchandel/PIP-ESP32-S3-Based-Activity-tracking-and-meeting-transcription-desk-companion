@@ -14,10 +14,10 @@ const DRAG_START_PX = 4;
 const KIND_ICON = [ListTodo, Bell, AlarmClock, Users];
 const KIND_NAME = ["Task", "Reminder", "Alarm", "From a meeting (not decided yet)"];
 const KIND_STYLE = [
-  "border-l-ink bg-[#eef0f3] text-ink",
-  "border-l-sage bg-sage-soft text-ink",
-  "border-l-amber bg-amber-soft text-amber-ink",
-  "border border-dashed border-[#8b7fd6] border-l-[#6d5fc7] bg-white text-ink",
+  "border-l-ink bg-event-soft text-ink",
+  "border-l-ok bg-ok-soft text-ink",
+  "border-l-accent bg-accent-soft text-accent-ink",
+  "border border-dashed border-event-line border-l-event bg-surface text-ink",
 ];
 const ALLDAY_SHOWN = 3;
 
@@ -160,7 +160,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
         className={cn("absolute z-20 select-none overflow-hidden rounded-[4px] border-l-[4px] px-1.5 py-1 text-left text-xs",
           "leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:z-30 hover:brightness-95", KIND_STYLE[item.kind],
           movable ? "cursor-grab touch-none" : "cursor-pointer",
-          ghost && "z-40 cursor-grabbing opacity-90 shadow-lg ring-2 ring-amber",
+          ghost && "z-40 cursor-grabbing opacity-90 shadow-lg ring-2 ring-accent",
           item.done && "opacity-50", selectedId === item.id && "ring-2 ring-ink")}
         style={{ top, height, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 5px)` }}>
         {resizable && <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 cursor-ns-resize"
@@ -182,7 +182,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
 
   const cols = `64px repeat(${days.length}, minmax(${days.length > 1 ? 104 : 0}px, 1fr))`;
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-white">
+    <div className="overflow-x-auto rounded-xl border border-line bg-surface">
       <div className="min-w-fit">
         <div className="grid border-b border-line" style={{ gridTemplateColumns: cols }}>
           <div />
@@ -190,10 +190,10 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
             const dt = new Date(`${d.date}T12:00:00`);
             const today = d.date === todayIso();
             return (
-              <div key={d.date} className={cn("border-l border-line px-2 py-1.5", today && "bg-amber-soft/50")}>
-                <p className={cn("text-[11px] font-semibold uppercase tracking-wide text-muted", today && "text-amber-ink")}>
+              <div key={d.date} className={cn("border-l border-line px-2 py-1.5", today && "bg-accent-soft/50")}>
+                <p className={cn("text-[11px] font-semibold uppercase tracking-wide text-muted", today && "text-accent-ink")}>
                   {dt.toLocaleDateString([], { weekday: "short" })}</p>
-                <p className={cn("text-xl font-bold leading-tight", today && "text-amber-ink")}>{dt.getDate()}</p>
+                <p className={cn("text-xl font-bold leading-tight", today && "text-accent-ink")}>{dt.getDate()}</p>
               </div>
             );
           })}
@@ -218,15 +218,15 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
                     {[0, 30].map((mm) => (
                       <button key={mm} aria-label={`Schedule on ${d.date} at ${String(h).padStart(2, "0")}:${mm ? "30" : "00"}`}
                         onClick={() => onSlot(d.date, `${String(h).padStart(2, "0")}:${mm ? "30" : "00"}`)}
-                        className={cn("block w-full hover:bg-amber-soft/50", mm && "border-t border-dotted border-line/80")}
+                        className={cn("block w-full hover:bg-accent-soft/50", mm && "border-t border-dotted border-line/80")}
                         style={{ height: HOUR_PX / 2 }} />
                     ))}
                   </div>
                 ))}
                 {d.date === todayIso() && nowMin / 60 >= startH && nowMin / 60 <= endH && (
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-amber"
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-accent"
                     style={{ top: (nowMin / 60 - startH) * HOUR_PX }}>
-                    <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-amber" /></div>
+                    <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-accent" /></div>
                 )}
                 {layout(d.items).map(({ item, lane, lanes }) => {
                   const moving = drag?.moved && drag.item.id === item.id;

@@ -3,7 +3,7 @@
 Read this before changing anything. It is the map of the project for an AI coding agent (or a new developer):
 what PIP is, how the pieces fit, how to build/test/flash, the rules that must not be broken, and the lessons
 already paid for. Deeper references: `docs/decisions.md` (ADRs), `debugging_log.md` (BUG-xxx post-mortems; local only, like `development_journal.md`),
-`docs/USER_MANUAL.md` (user-facing behaviour), `esp32-s3-rlcd-development-plan-v6.md` (original spec; local only, not in the repository).
+`docs/USER_MANUAL.md` (user-facing behaviour), `docs/BRAND.md` (brand: colours, type, shapes, voice; read before UI work), `esp32-s3-rlcd-development-plan-v6.md` (original spec; local only, not in the repository).
 
 ---
 
@@ -78,7 +78,7 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 | `firmware/sim/` | `sim_rlcd`: host-native simulator (`--tcp`), batch renderer (`--render-all`), act contact sheets (`--render-acts`), slide frames (`--render-slides`). |
 | `firmware/partitions.csv`, `sdkconfig.defaults` | 16 MB layout: nvs, otadata, ota_0/ota_1 (3.75 MB each), `model` (ESP-SR wake words), storage, coredump. `sdkconfig` is generated — edit the defaults and delete `sdkconfig` to regenerate. |
 | `host/service/` | FastAPI app (`main.py`), DI container (`services.py`), config (`config.py`, prefs in `data/settings.json`), `api/` routes, `state/` (manager, actions, reconcile, timer), `planner/` (Kimi, schema, local rules library), `speech/` (STT, TTS, voice pipeline), `alarms/` (scheduler, spoken wake-up audio), `calendar/`, `storage/` (SQLite + numbered migrations), `device/` (link, voice out, firmware updater), `transport/` (USB, Wi-Fi, auto, simulator), `ai_cost.py`, `weather.py`, `errors.py`. |
-| `host/desktop_ui/` | React 19 + Vite + Tailwind v4. Views: Today, Calendar (Outlook-style), Voice (brain dump), Focus, Alarms, Device, Settings. `npm run build` → `dist/` served by the host. |
+| `host/desktop_ui/` | React 19 + Vite + Tailwind v4. Views: Today, Calendar (Outlook-style), Voice (brain dump), Focus, Alarms, Device, Settings. `npm run build` → `dist/` served by the host. Colours only as brand tokens from `src/index.css` (light Terracotta, dark Station night, `docs/BRAND.md`, ADR-047); no inline hex. |
 | `tests/` | `unit/` (pytest), `unit/c/` (C tests via CTest), `integration/` (host ↔ sim over TCP), `protocol/`, `golden/rlcd/` (pixel baselines), `support/` (test doubles). |
 | `tools/` | `idf.ps1` (ESP-IDF env), `flash_board.py`, `capture_rlcd.py`, `verify_rlcd.py` (pixel/layout gate), `verify_desktop_ui.py` (Playwright E2E, 15 views), `e2e_stack.py`, `check_guardrails.py`, `generate_fonts.py`, `act_sheet.py`, `pip_tray.pyw` (the desktop app from the repo), `install_windows.ps1` ("PIP Companion (dev)" shortcuts), `build_exe.ps1` + `pip.spec` + `installer/pip.iss` + `smoke_exe.py` (packaged app, ADR-034), `zcc.cmd` + `host-toolchain.cmake` (zig cc for host C builds). |
 | `data/` (gitignored) | `pip.db`, `settings.json` (prefs), `logs/pip.log`, `logs/errors.log`, `voices/` (Piper `.onnx`), `alarm_audio/` (pre-rendered wake-up speech), `firmware/upload.bin`. |

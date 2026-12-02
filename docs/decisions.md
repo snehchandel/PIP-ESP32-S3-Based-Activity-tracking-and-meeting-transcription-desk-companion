@@ -776,3 +776,19 @@ random picks from a library.
   time, so no WER; read side by side, the joined chunks are clearly more accurate.
 - **Next:** ES7210 input gain is 30 dB with peaks at -12 dBFS (about +6 dB headroom); the fine-tune on corrected
   meetings (ADR-039).
+
+## ADR-047 — Brand: Functionalist style, Terracotta light and Station night dark
+- **Problem:** the desktop app had grown its look screen by screen: an ivory/amber palette, ~60 inline hex colours
+  (error reds, success greens, calendar violets), no dark mode and no written rules, so every new view drifted.
+- **Choice (the user's, after comparing 14 styles and 14 palettes):** the *Functionalist* style (soft rounded
+  controls, a round dial for time, kind dots, flat surfaces, colour only as a signal), the *Terracotta* palette for
+  light and *Station night* for dark (amber readouts, matching PIP's space station on the device). Written up in
+  `docs/BRAND.md`.
+- **How:** every colour is a token named by its job (`paper`, `surface`, `ink`, `muted`, `line`, `accent`, `ok`,
+  `danger`, `event`, `highlight`, with `-soft`/`-line`/`-ink` variants) in `index.css`; dark mode redefines the same
+  tokens under `:root[data-theme="dark"]`, so components never test the theme. The old `amber`/`sage` names became
+  `accent`/`ok`, `bg-white` became `bg-surface`, and all inline hex colours went. The theme follows Windows unless
+  Settings → Appearance pins it (`localStorage` `pip-theme`, applied before first paint).
+- **Contrast:** every text pair the app uses is ≥ 4.5:1 in both palettes (the terracotta was darkened from
+  `#c4572e` to `#b5502b` so white button text passes).
+- **Not changed:** the 1-bit device UI, the device mirror and meeting speaker colours.

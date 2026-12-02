@@ -22,7 +22,7 @@ export function ConnectionCard() {
   const state = w.state ?? (n?.linked ? "unknown" : "—");
   return (
     <Card aria-label="Connection">
-      <CardTitle aside={<Badge tone={n?.via?.startsWith("WIFI") ? "sage" : "neutral"}>{n?.linked ? (VIA_LABEL[n.via] ?? n.via) : "Not connected"}</Badge>}>
+      <CardTitle aside={<Badge tone={n?.via?.startsWith("WIFI") ? "ok" : "neutral"}>{n?.linked ? (VIA_LABEL[n.via] ?? n.via) : "Not connected"}</Badge>}>
         Connection</CardTitle>
       <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
         <dt className="text-muted">Wi-Fi</dt>
@@ -93,7 +93,7 @@ export function PairOverWifi({ onDone }: { onDone: () => void }) {
           onChange={(e) => setHost(e.target.value)} /></div>
       </div>
       <Button type="submit" disabled={busy || code.replace(/[^A-Za-z0-9]/g, "").length !== 12}>{busy ? "Pairing…" : "Pair"}</Button>
-      {ok && <p role="status" className="text-sm text-sage">{ok}</p>}
+      {ok && <p role="status" className="text-sm text-ok">{ok}</p>}
     </form>
   );
 }
@@ -124,7 +124,7 @@ export function AwayCard() {
     if (r) load(r);
   };
   const dev = a.device.state ?? "";
-  const tone = health?.device_transport === "WIFI_AWAY" ? "sage" : "neutral";
+  const tone = health?.device_transport === "WIFI_AWAY" ? "ok" : "neutral";
   return (
     <Card aria-label="Away from home">
       <CardTitle aside={<Badge tone={tone}>{health?.device_transport === "WIFI_AWAY" ? "Linked" : a.enabled ? "On" : "Off"}</Badge>}>
@@ -189,10 +189,10 @@ export function FirmwareCard() {
           const a = f!.available[k]!;
           const newer = a.version !== cur;
           return (
-            <li key={k} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/60 px-3 py-2 text-sm">
+            <li key={k} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2 text-sm">
               <span className="font-semibold">v{a.version}</span>
               <span className="text-xs text-muted">{k === "build" ? "latest build on this PC" : "uploaded file"} · {a.date} {a.time} · {Math.round((a.size ?? 0) / 1024)} KB</span>
-              {!newer && <Badge tone="sage">installed</Badge>}
+              {!newer && <Badge tone="ok">installed</Badge>}
               <Button size="sm" variant={newer ? "primary" : "outline"} className="ml-auto" disabled={running || !f?.linked}
                 onClick={async () => { const r = await run(() => api.updateFirmware(k)); if (r) setF(r); }}>
                 <RefreshCw size={14} aria-hidden /> {newer ? "Update PIP" : "Reinstall"}</Button>
@@ -203,7 +203,7 @@ export function FirmwareCard() {
       {f && f.status.state !== "IDLE" && (
         <div className="mb-3" role="status">
           <div className="h-2.5 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ink-2" style={{ width: `${f.status.progress}%` }} /></div>
-          <p className="mt-1 flex items-center gap-1 text-xs">{f.status.state === "DONE" && <CheckCircle2 size={13} className="text-sage" aria-hidden />}
+          <p className="mt-1 flex items-center gap-1 text-xs">{f.status.state === "DONE" && <CheckCircle2 size={13} className="text-ok" aria-hidden />}
             {f.status.message}</p>
         </div>
       )}
@@ -231,10 +231,10 @@ export function WakeWordCard() {
   const save = async (enabled: boolean, word: string) => { const r = await run(() => api.setWake(enabled, word)); if (r) setW(r); };
   return (
     <Card aria-label="Wake word">
-      <CardTitle aside={<Badge tone={w.device.ready ? "sage" : "neutral"}>{w.device.ready ? "Listening on PIP" : health?.link_state === "TETHERED" ? "Not ready" : "PIP offline"}</Badge>}>
+      <CardTitle aside={<Badge tone={w.device.ready ? "ok" : "neutral"}>{w.device.ready ? "Listening on PIP" : health?.link_state === "TETHERED" ? "Not ready" : "PIP offline"}</Badge>}>
         Wake word</CardTitle>
       <div className="mb-3 flex items-center gap-2 text-sm">
-        <input id="wake-on" type="checkbox" className="h-4 w-4 accent-[#18181b]" checked={w.enabled}
+        <input id="wake-on" type="checkbox" className="h-4 w-4 accent-ink" checked={w.enabled}
           onChange={(e) => void save(e.target.checked, w.word)} />
         <label htmlFor="wake-on">Say a wake word instead of holding KEY</label>
       </div>

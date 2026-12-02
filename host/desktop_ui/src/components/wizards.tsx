@@ -34,7 +34,7 @@ function CopyBox({ label, value, mono = true }: { label: string; value: string; 
 
 function Tabs({ tabs, value, onChange }: { tabs: [string, string][]; value: string; onChange: (v: string) => void }) {
   return (
-    <div role="tablist" className="mb-3 inline-flex rounded-full border border-line bg-white/70 p-0.5">
+    <div role="tablist" className="mb-3 inline-flex rounded-full border border-line bg-surface/70 p-0.5">
       {tabs.map(([k, label]) => <button key={k} role="tab" type="button" aria-selected={value === k} onClick={() => onChange(k)}
         className={cn("rounded-full px-3 py-1 text-sm font-semibold", value === k ? "bg-ink text-paper" : "text-ink-2")}>{label}</button>)}
     </div>
@@ -42,7 +42,7 @@ function Tabs({ tabs, value, onChange }: { tabs: [string, string][]; value: stri
 }
 
 function Done({ children }: { children: ReactNode }) {
-  return <div className="flex items-start gap-3 rounded-2xl bg-sage-soft px-4 py-3 text-sage"><Check size={20} className="mt-0.5 shrink-0" aria-hidden />
+  return <div className="flex items-start gap-3 rounded-2xl bg-ok-soft px-4 py-3 text-ok"><Check size={20} className="mt-0.5 shrink-0" aria-hidden />
     <div className="text-ink">{children}</div></div>;
 }
 
@@ -78,9 +78,9 @@ export function PhoneWizard({ open, onOpenChange, onDone }: Open) {
       } },
     { title: "Scan this with your phone", why: "Open the camera app and point it at the code. Tap the link that appears.",
       body: code && link ? <div className="space-y-3 text-center">
-        <img src={api.qrUrl(link)} alt="QR code for your phone" className="mx-auto h-60 w-60 rounded-2xl border border-line bg-white p-2" />
+        <img src={api.qrUrl(link)} alt="QR code for your phone" className="mx-auto h-60 w-60 rounded-2xl border border-line bg-surface p-2" />
         <p className="text-muted">Or type this code on the PIP page: <b className="tabular tracking-widest">{code.code}</b> (works for 10 minutes, once)</p>
-        {code.lan.error && <p className="text-[#8a3b2e]">{code.lan.error}</p>}
+        {code.lan.error && <p className="text-danger">{code.lan.error}</p>}
       </div> : <Loader2 className="animate-spin" aria-hidden /> },
     { title: "Trust this PC (one time)", why: "The phone's browser asks before it lets a page use the microphone. PIP's certificate only works for your own network.",
       body: <div><Tabs tabs={[["iphone", "iPhone"], ["android", "Android"]]} value={os} onChange={setOs} />

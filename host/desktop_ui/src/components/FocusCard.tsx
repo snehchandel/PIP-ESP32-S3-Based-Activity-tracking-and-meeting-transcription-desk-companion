@@ -38,9 +38,9 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
     <Card aria-labelledby="focus-title" className="relative overflow-hidden">
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <h2 id="focus-title" className="text-[15px] font-bold">{task.title}</h2>
-        {step && <Badge tone={step.is_starter ? "amber" : "neutral"}>
+        {step && <Badge tone={step.is_starter ? "accent" : "neutral"}>
           Step {idx + 1}/{task.steps.length}{step.is_starter ? " · 2-min starter" : ""}</Badge>}
-        <Badge tone={running ? "sage" : "neutral"} className="ml-auto">{STATE_COPY[state.ui_state] ?? state.ui_state}</Badge>
+        <Badge tone={running ? "ok" : "neutral"} className="ml-auto">{STATE_COPY[state.ui_state] ?? state.ui_state}</Badge>
       </div>
       {onBreak ? (
         <p className="tabular my-4 text-center text-6xl font-black tracking-tight" aria-live="off">

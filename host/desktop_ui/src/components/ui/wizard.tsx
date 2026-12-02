@@ -59,7 +59,7 @@ export function Wizard({ open, onOpenChange, title, steps, step, onStep, onFinis
             {steps.map((st, k) => (
               <li key={k} title={st.title} aria-current={k === i ? "step" : undefined}
                 className={cn("flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
-                  k < i ? "bg-sage text-white" : k === i ? "bg-ink text-paper" : "bg-paper-2 text-muted")}>
+                  k < i ? "bg-ok text-paper" : k === i ? "bg-ink text-paper" : "bg-paper-2 text-muted")}>
                 {k < i ? <Check size={12} aria-hidden /> : k + 1}</li>))}
           </ol>
           <div className="min-h-40 flex-1 overflow-y-auto pr-1 text-sm">{s.body}</div>
@@ -92,10 +92,10 @@ export function Choice({ selected, onClick, icon, title, hint, badge }: {
   return (
     <button type="button" role="radio" aria-checked={selected} onClick={onClick}
       className={cn("flex w-full items-start gap-3 rounded-2xl border px-4 py-3 text-left",
-        selected ? "border-ink bg-white" : "border-line bg-white/50 hover:bg-white")}>
+        selected ? "border-ink bg-surface" : "border-line bg-surface/50 hover:bg-surface")}>
       <span className="mt-0.5 shrink-0">{icon}</span>
       <span className="flex-1"><span className="flex items-center gap-2 font-semibold">{title}
-        {badge && <span className="rounded-full bg-sage-soft px-2 py-0.5 text-[11px] text-sage">{badge}</span>}</span>
+        {badge && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[11px] text-ok">{badge}</span>}</span>
         <span className="text-sm text-muted">{hint}</span></span>
     </button>
   );

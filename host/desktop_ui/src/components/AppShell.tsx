@@ -37,9 +37,9 @@ function AlarmBanner() {
   if (!r) return null;
   const left = r.test && r.expires_at_ms ? Math.max(0, Math.ceil((r.expires_at_ms - now) / 1000)) : null;
   return (
-    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f2cfae]
-      bg-amber-soft px-4 py-3">
-      <p className="text-sm font-semibold text-amber-ink">
+    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent-line
+      bg-accent-soft px-4 py-3">
+      <p className="text-sm font-semibold text-accent-ink">
         {r.test ? "Test alarm" : "Alarm"} · {r.hhmm} — {r.title}
         {left !== null && <span className="ml-2 font-normal">(closes by itself in {left} s)</span>}</p>
       <div className="flex gap-2">
@@ -55,9 +55,9 @@ function ErrorBanner() {
   const e = state?.error;
   if (!e) return null;
   return (
-    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e7c2b8]
-      bg-[#fbeee9] px-4 py-3">
-      <p className="text-sm"><span className="font-semibold text-[#8a3b2e]">{e.title}.</span> {e.text}</p>
+    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger-line
+      bg-danger-soft px-4 py-3">
+      <p className="text-sm"><span className="font-semibold text-danger">{e.title}.</span> {e.text}</p>
       <Button size="sm" variant="primary" onClick={() => run(() => api.dismissError())}>Dismiss</Button>
     </div>
   );
@@ -75,9 +75,9 @@ function AckBanner() {
   }, [a]);
   if (!a || hidden === a.id) return null;
   return (
-    <div role="status" className="mb-4 flex items-center gap-2 rounded-2xl border border-[#cfe3d3] bg-[#eef6ef] px-4 py-3">
-      <Check size={16} aria-hidden className="text-[#2f6b3b]" />
-      <p className="text-sm font-semibold text-[#2f6b3b]">{a.text}</p>
+    <div role="status" className="mb-4 flex items-center gap-2 rounded-2xl border border-ok-line bg-ok-soft px-4 py-3">
+      <Check size={16} aria-hidden className="text-ok" />
+      <p className="text-sm font-semibold text-ok">{a.text}</p>
     </div>
   );
 }
@@ -107,10 +107,10 @@ function RecordingBanner() {
   if (!rec) return null;
   const hms = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return (
-    <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e7c2b8]
-      bg-[#fbeee9] px-4 py-3">
-      <p className="flex items-center gap-2 text-sm font-semibold text-[#8a3b2e]">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#c0392b]" aria-hidden />
+    <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger-line
+      bg-danger-soft px-4 py-3">
+      <p className="flex items-center gap-2 text-sm font-semibold text-danger">
+        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden />
         PIP is recording a meeting · <span className="tabular">{hms}</span>
         <span className="font-normal text-ink-2">— hold KEY on PIP to stop; the transcript appears in Meetings.</span></p>
       <NavLink to="/meetings" className="text-sm font-semibold underline">Open Meetings</NavLink>
@@ -124,7 +124,7 @@ function ConfirmBanner() {
   if (!p) return null;
   return (
     <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line
-      bg-white px-4 py-3">
+      bg-surface px-4 py-3">
       <p className="text-sm"><span className="font-semibold">Confirm time:</span> {p.question}</p>
       <div className="flex gap-2">
         <Button size="sm" onClick={() => run(() => api.dismissConfirm())}>Not now — park it</Button>
@@ -165,7 +165,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} title="Keyboard shortcuts"
               className="flex w-full items-center justify-center gap-2.5 rounded-xl px-2 py-2 text-sm text-muted hover:bg-paper-2 lg:justify-start lg:px-3">
               <Keyboard size={16} aria-hidden /> <span className="hidden lg:inline">Shortcuts</span></button>
-            {help && <div role="dialog" aria-label="Keyboard shortcuts" className="absolute bottom-11 left-0 z-40 w-64 rounded-2xl border border-line bg-white p-3 text-xs shadow-xl">
+            {help && <div role="dialog" aria-label="Keyboard shortcuts" className="absolute bottom-11 left-0 z-40 w-64 rounded-2xl border border-line bg-surface p-3 text-xs shadow-xl">
               <p><kbd>Space</kbd> start / pause the timer</p><p><kbd>N</kbd> brain dump · <kbd>S</kbd> split the step</p>
               <p><kbd>1</kbd>–<kbd>{nav.length}</kbd> switch views</p>
               <p className="mt-1 text-muted">In a meeting: <kbd>Space</kbd> play · <kbd>J</kbd>/<kbd>L</kbd> ±5 s · <kbd>/</kbd> search · <kbd>N</kbd> next match</p>
@@ -179,7 +179,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <AckBanner />
         <ConfirmBanner />
         <RecordingBanner />
-        {error && <p role="alert" className="mb-4 rounded-xl border border-line bg-white px-4 py-2 text-sm text-ink-2">
+        {error && <p role="alert" className="mb-4 rounded-xl border border-line bg-surface px-4 py-2 text-sm text-ink-2">
           {error}</p>}
         {children}
       </main>

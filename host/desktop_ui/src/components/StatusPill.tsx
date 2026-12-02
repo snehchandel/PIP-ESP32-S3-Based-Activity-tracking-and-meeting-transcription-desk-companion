@@ -10,7 +10,7 @@ export function StatusPill() {
   }
   if (health.link_state === "TETHERED") {
     const label = health.device_transport === "SIMULATOR" ? "Linked · Simulator" : "Linked · PIP device";
-    return <Badge tone="sage" role="status" aria-live="polite"><Link2 size={13} aria-hidden /> {label}</Badge>;
+    return <Badge tone="ok" role="status" aria-live="polite"><Link2 size={13} aria-hidden /> {label}</Badge>;
   }
   return <Badge tone="neutral" role="status" aria-live="polite"><Link2Off size={13} aria-hidden /> Standalone / Disconnected</Badge>;
 }

@@ -63,7 +63,7 @@ function FindBox({ onOpen, current, onAsk, asking, chat, onShowChat }: {
   const where = one ? "this meeting" : "all meetings";
   return (
     <div className="space-y-2">
-      <div role="radiogroup" aria-label="Where to search" className="flex rounded-full border border-line bg-white p-0.5 text-xs">
+      <div role="radiogroup" aria-label="Where to search" className="flex rounded-full border border-line bg-surface p-0.5 text-xs">
         {([["all", "All meetings"], ["one", "This meeting"]] as const).map(([k, label]) => (
           <button key={k} role="radio" aria-checked={scope === k} disabled={k === "one" && !current}
             title={k === "one" ? (current ? `Only in “${current.title}”` : "Open a meeting first") : "Every meeting you recorded"}
@@ -88,7 +88,7 @@ function FindBox({ onOpen, current, onAsk, asking, chat, onShowChat }: {
           <Sparkles size={12} aria-hidden /> Kimi</Button>
       </div>}
       {onShowChat && chat && <button onClick={onShowChat}
-        className="flex w-full items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-left text-xs hover:bg-paper-2">
+        className="flex w-full items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-left text-xs hover:bg-paper-2">
         <MessagesSquare size={13} aria-hidden /> <span className="min-w-0 flex-1 truncate">Back to your questions{chat.meetingId ? ` about ${chat.label}` : ""}</span>
         <span className="text-muted">{chat.turns.length}</span></button>}
       {/* the hits scroll in their own box (at most ~a third of the window) so the meeting list stays in view */}
@@ -96,7 +96,7 @@ function FindBox({ onOpen, current, onAsk, asking, chat, onShowChat }: {
         <span>{hits.length === 0 ? `Nothing found in ${where}.` : `${hits.length} match${hits.length === 1 ? "" : "es"} in ${where}`}</span>
         <button aria-label="Close the results" title="Close" onClick={() => setRes(null)} className="rounded-full p-1 hover:bg-paper-2"><X size={13} /></button></div>}
       {hits && hits.length > 0 && (
-        <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto rounded-xl border border-line bg-white p-1">
+        <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto rounded-xl border border-line bg-surface p-1">
           {hits.map((h, i) => (
             <li key={i}><button className="w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-paper-2/70" onClick={() => onOpen(h.meeting_id, h.start_s)}>
               <span className="font-semibold">{h.title}</span> <span className="text-muted">{h.date}{h.at && ` @ ${h.at}`}</span>
@@ -203,13 +203,13 @@ export default function MeetingsView() {
     <div onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrop(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDrop(false); }} onDrop={onDrop}
       className="relative -my-1 grid gap-4 lg:grid-cols-[264px_minmax(0,1fr)]">
-      {drop && <div className="pointer-events-none fixed inset-4 z-40 flex items-center justify-center rounded-3xl border-4 border-dashed border-amber bg-paper/80 text-xl font-bold">
+      {drop && <div className="pointer-events-none fixed inset-4 z-40 flex items-center justify-center rounded-3xl border-4 border-dashed border-accent bg-paper/80 text-xl font-bold">
         Drop the recording to transcribe it</div>}
 
       <aside aria-label="Meetings" className="flex min-h-0 flex-col gap-3 lg:sticky lg:top-5 lg:h-[calc(100vh-40px)]">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-extrabold tracking-tight">Meetings</h1>
-          <div role="tablist" aria-label="Meetings view" className="inline-flex rounded-full border border-line bg-white/70 p-0.5">
+          <div role="tablist" aria-label="Meetings view" className="inline-flex rounded-full border border-line bg-surface/70 p-0.5">
             {([["list", "List", LayoutList], ["graph", "Graph", Waypoints]] as const).map(([t, name, Icon]) => (
               <button key={t} id={`meetings-tab-${t}`} type="button" role="tab" aria-selected={tab === t} aria-controls={`meetings-panel-${t}`}
                 title={name} onClick={() => setTab(t)}
@@ -218,7 +218,7 @@ export default function MeetingsView() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="amber" className="flex-1" onClick={() => setRec(true)} disabled={pcRec.active}>
+          <Button variant="accent" className="flex-1" onClick={() => setRec(true)} disabled={pcRec.active}>
             <Plus size={15} aria-hidden /> New recording</Button>
           <input ref={input} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.webm" className="hidden" aria-label="Audio file to transcribe"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
@@ -261,7 +261,7 @@ export default function MeetingsView() {
                 <p className="text-lg font-bold">Record your first meeting</p>
                 <p className="max-w-md text-sm text-muted">With this PC's microphone (and the sound of a call), a phone{list?.meetings.length === 0 ? "" : ""} or PIP.
                   It's transcribed and summarised on this PC - nothing leaves it.</p>
-                <Button variant="amber" size="lg" onClick={() => setRec(true)}><Plus size={16} aria-hidden /> New recording</Button>
+                <Button variant="accent" size="lg" onClick={() => setRec(true)}><Plus size={16} aria-hidden /> New recording</Button>
               </div>}
           </div>
         )}

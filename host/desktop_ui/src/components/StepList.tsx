@@ -27,9 +27,9 @@ export function StepList({ task, activeId }: { task: Task; activeId: string | nu
               if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); move(i, 1); }
             }}
             className={cn("flex items-center gap-3 rounded-xl border px-3 py-2",
-              active ? "border-ink bg-white" : "border-line bg-white/60", done && "opacity-55")}>
-            {done ? <Check size={18} className="text-sage" aria-label="Completed" />
-              : active ? <CircleDot size={18} className="text-amber" aria-label="Current step" />
+              active ? "border-ink bg-surface" : "border-line bg-surface/60", done && "opacity-55")}>
+            {done ? <Check size={18} className="text-ok" aria-label="Completed" />
+              : active ? <CircleDot size={18} className="text-accent" aria-label="Current step" />
               : <Circle size={18} className="text-muted" aria-label="Pending" />}
             <span className={cn("flex-1 text-sm", done && "line-through")}>{s.title}</span>
             <span className="tabular text-xs text-muted">{s.duration_min}m</span>

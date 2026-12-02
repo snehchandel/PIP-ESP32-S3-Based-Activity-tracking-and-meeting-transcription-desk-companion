@@ -1,4 +1,4 @@
-import { Bot, Cpu, CloudSun, Download, Link2, Mic, Settings2, ShieldCheck, Users } from "lucide-react";
+import { Bot, Cpu, CloudSun, Download, Link2, Mic, Monitor, Moon, Settings2, ShieldCheck, Sun, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -15,6 +15,8 @@ import { WeatherCard } from "../components/WeatherCard";
 import { AwayWizard, PipWizard } from "../components/wizards";
 import { Button } from "../components/ui/button";
 import { Card, CardTitle } from "../components/ui/primitives";
+import { useTheme } from "../lib/theme";
+import type { ThemePref } from "../lib/theme";
 import { cn } from "../lib/utils";
 
 /* Settings, one topic at a time: a short list of sections on the left, that section's cards on the right. */
@@ -38,6 +40,32 @@ function Section({ title, hint, children }: { title: string; hint: string; child
       <p className="mb-5 mt-1 text-sm text-muted">{hint}</p>
       <div className="grid gap-5 xl:grid-cols-2">{children}</div>
     </section>
+  );
+}
+
+const THEMES: { id: ThemePref; label: string; icon: typeof Users }[] = [
+  { id: "system", label: "Like Windows", icon: Monitor },
+  { id: "light", label: "Light", icon: Sun },
+  { id: "dark", label: "Dark", icon: Moon },
+];
+
+/* Light = Terracotta, dark = Station night (docs/BRAND.md). Kept on this PC only. */
+function AppearanceCard() {
+  const [pref, setPref] = useTheme();
+  return (
+    <Card aria-label="Appearance">
+      <CardTitle>Appearance</CardTitle>
+      <div role="radiogroup" aria-label="Colour theme" className="inline-flex rounded-full border border-line bg-paper-2 p-0.5">
+        {THEMES.map((t) => (
+          <button key={t.id} type="button" role="radio" aria-checked={pref === t.id} onClick={() => setPref(t.id)}
+            className={cn("flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold",
+              pref === t.id ? "bg-ink text-paper" : "text-ink-2 hover:text-ink")}>
+            <t.icon size={15} aria-hidden /> {t.label}</button>
+        ))}
+      </div>
+      <p className="mt-3 text-sm text-muted">Light is warm terracotta on paper; dark is Station night, the amber-lit room
+        PIP lives in.</p>
+    </Card>
   );
 }
 
@@ -91,7 +119,7 @@ export default function SettingsView() {
                   : health?.device_transport === "SIMULATOR" ? "Simulator" : health?.link_state === "TETHERED" ? "Connected over Wi-Fi" : "Not connected right now"}</dd></>}
               </dl>
               <div className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-paper-2 p-3 text-sm">
-                <ShieldCheck size={18} className="mt-0.5 shrink-0 text-sage" aria-hidden />
+                <ShieldCheck size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden />
                 <p><span className="font-semibold">Privacy: </span>{s.privacy} Transcripts are never written to logs.</p>
               </div>
               {s.missed_alarms.length > 0 && <p className="mt-3 text-sm text-muted">
@@ -99,6 +127,7 @@ export default function SettingsView() {
               <Button size="sm" className="mt-3" onClick={async () => { await run(() => api.saveSetup(false)); window.dispatchEvent(new Event("pip:setup")); }}>
                 Run the setup again</Button>
             </Card>
+            <AppearanceCard />
             <Card aria-label="Help">
               <CardTitle>Getting help</CardTitle>
               <p className="text-sm text-muted">Something not working? Export a report and send it with a description of what happened.

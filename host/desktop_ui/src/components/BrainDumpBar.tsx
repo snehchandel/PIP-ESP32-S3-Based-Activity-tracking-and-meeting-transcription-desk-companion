@@ -24,14 +24,14 @@ export function BrainDumpBar() {
     }
   };
   return (
-    <form className="rounded-[var(--radius-card)] border border-line bg-white/80 p-3" aria-label="Quick brain dump"
+    <form className="rounded-[var(--radius-card)] border border-line bg-surface/80 p-3" aria-label="Quick brain dump"
       onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <div className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor="brain-dump-input" className="sr-only">Brain dump</label>
         <Input id="brain-dump-input" value={text} onChange={(e) => setText(e.target.value)} aria-keyshortcuts="N"
           placeholder="Dump it here… e.g. “Finish Q3 report, also call the dentist, alarm at 3pm”" />
         <div className="flex gap-2">
-          <Button type="submit" variant="amber" disabled={busy || !text.trim()}>
+          <Button type="submit" variant="primary" disabled={busy || !text.trim()}>
             <Sparkles size={16} aria-hidden /> {busy ? "Planning…" : "Plan it"}</Button>
           <Button onClick={() => nav("/voice", { state: { text } })} disabled={!text.trim()}>Review first</Button>
         </div>

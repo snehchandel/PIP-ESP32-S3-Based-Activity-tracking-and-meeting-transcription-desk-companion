@@ -42,7 +42,7 @@ export function RecordingsFolderCard() {
         <Button variant="primary" disabled={!changed || !path.trim()} onClick={() => void save(path.trim())}>Save</Button>
         {m.recordings_dir_custom && <Button onClick={() => void save("")}>Back to the default folder</Button>}
       </div>
-      {note && <p role="status" className="mt-2 text-sm text-sage">{note}</p>}
+      {note && <p role="status" className="mt-2 text-sm text-ok">{note}</p>}
       {!m.recordings_dir_custom && <p className="mt-2 text-xs text-muted">Default: inside PIP's data folder.</p>}
     </Card>
   );

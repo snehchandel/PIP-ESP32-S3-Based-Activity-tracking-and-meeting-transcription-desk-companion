@@ -73,16 +73,16 @@ export function ActionItems({ m, onSeek, reload }: { m: MeetingDetail; onSeek: (
           const t = toSeconds(a.said_at);
           const decided = !open(a);
           return (
-            <li key={i} className={cn("rounded-lg border bg-white/60 px-2.5 py-2", picked.has(i) && !decided ? "border-ink" : "border-line",
+            <li key={i} className={cn("rounded-lg border bg-surface/60 px-2.5 py-2", picked.has(i) && !decided ? "border-ink" : "border-line",
               decided && "opacity-70")}>
               <div className="flex items-start gap-2">
                 <input type="checkbox" className="mt-1" aria-label={`Select: ${a.task}`} disabled={decided}
                   checked={picked.has(i) && !decided} onChange={() => toggle(i)} />
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-sm leading-snug", a.done && "line-through")}>
-                    {a.done && <CircleCheck size={13} className="mr-1 inline text-sage" aria-label="done" />}{a.task}</p>
+                    {a.done && <CircleCheck size={13} className="mr-1 inline text-ok" aria-label="done" />}{a.task}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                    {a.mine ? <Badge tone="sage">yours</Badge> : a.owner ? <Badge>{a.owner}</Badge> : <Badge>no owner</Badge>}
+                    {a.mine ? <Badge tone="ok">yours</Badge> : a.owner ? <Badge>{a.owner}</Badge> : <Badge>no owner</Badge>}
                     {a.due && <span title="As said in the meeting">“{a.due}”</span>}
                     {t !== null && <button className="inline-flex items-center gap-0.5 hover:text-ink" onClick={() => onSeek(t)}
                       aria-label={`Play from ${a.said_at}`}><Play size={11} aria-hidden />{a.said_at}</button>}

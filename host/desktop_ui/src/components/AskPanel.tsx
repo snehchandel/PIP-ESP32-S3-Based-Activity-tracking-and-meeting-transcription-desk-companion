@@ -30,7 +30,7 @@ export function AskPanel({ chat, busy, onAsk, onNew, onClose, onOpen }: {
     setQ("");
   };
   return (
-    <section aria-label="Ask your meetings" className="flex h-[calc(100vh-40px)] min-h-[420px] flex-col rounded-2xl border border-line bg-white/80">
+    <section aria-label="Ask your meetings" className="flex h-[calc(100vh-40px)] min-h-[420px] flex-col rounded-2xl border border-line bg-surface/80">
       <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <Button size="sm" variant="ghost" onClick={onClose} title={one ? "Back to the meeting" : "Back to the meetings"}>
           <ArrowLeft size={14} aria-hidden /> Back</Button>
@@ -50,7 +50,7 @@ export function AskPanel({ chat, busy, onAsk, onNew, onClose, onOpen }: {
               <p className="max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-sm text-paper">{t.q}</p>
             </div>
             {t.a ? (
-              <div className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-md border border-line bg-white px-4 py-3 text-sm">
+              <div className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3 text-sm">
                 <p className="whitespace-pre-line leading-relaxed">{t.a.answer}</p>
                 {t.a.sources.length > 0 && <div className="space-y-1">
                   <p className="text-xs font-semibold text-muted">Sources · click to open the meeting there</p>
@@ -61,7 +61,7 @@ export function AskPanel({ chat, busy, onAsk, onNew, onClose, onOpen }: {
                 <p className="text-xs text-muted">Answered by {t.a.engine.startsWith("local/") ? "this PC" : t.a.engine}.</p>
               </div>
             ) : t.error ? (
-              <p className="max-w-[92%] rounded-2xl rounded-bl-md border border-[#e3b8ae] bg-[#fbf1ee] px-4 py-3 text-sm text-[#8a3b2e]">{t.error}</p>
+              <p className="max-w-[92%] rounded-2xl rounded-bl-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">{t.error}</p>
             ) : (
               <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden />
                 {t.engine === "kimi" ? "Kimi is answering…" : "Answering on this PC… (up to a minute)"}</p>

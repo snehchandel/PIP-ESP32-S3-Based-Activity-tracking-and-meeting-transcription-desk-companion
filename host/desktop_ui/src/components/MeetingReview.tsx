@@ -27,12 +27,12 @@ type Engine = "local" | "kimi" | "other";
 const ENGINES: Record<Engine, string> = { local: "On this PC", kimi: "Kimi", other: "Another AI" };
 
 export function StatusBadge({ m }: { m: { status: string; progress: number; trimming?: boolean } }) {
-  if (m.trimming) return <Badge tone="amber"><Loader2 size={11} className="animate-spin" aria-hidden />Trimming</Badge>;
-  if (m.status === "RECORDING") return <Badge tone="amber"><span className="h-2 w-2 animate-pulse rounded-full bg-[#c0392b]" />Recording</Badge>;
-  if (m.status === "TRANSCRIBING") return <Badge tone="amber"><Loader2 size={11} className="animate-spin" aria-hidden />Transcribing {Math.round(m.progress * 100)}%</Badge>;
+  if (m.trimming) return <Badge tone="accent"><Loader2 size={11} className="animate-spin" aria-hidden />Trimming</Badge>;
+  if (m.status === "RECORDING") return <Badge tone="accent"><span className="h-2 w-2 animate-pulse rounded-full bg-danger" />Recording</Badge>;
+  if (m.status === "TRANSCRIBING") return <Badge tone="accent"><Loader2 size={11} className="animate-spin" aria-hidden />Transcribing {Math.round(m.progress * 100)}%</Badge>;
   if (m.status === "QUEUED") return <Badge>Waiting to transcribe</Badge>;
-  if (m.status === "FAILED") return <Badge className="border-[#e7c2b8] bg-[#fbeee9] text-[#8a3b2e]">Failed</Badge>;
-  return <Badge tone="sage">Ready</Badge>;
+  if (m.status === "FAILED") return <Badge className="border-danger-line bg-danger-soft text-danger">Failed</Badge>;
+  return <Badge tone="ok">Ready</Badge>;
 }
 
 function ToolButton({ children, ...p }: React.ComponentProps<typeof Button>) {
@@ -50,7 +50,7 @@ function SpeakerRow({ m, sp, others, reload }: { m: MeetingDetail; sp: Speaker; 
     reload();
   };
   return (
-    <li className="rounded-xl border border-line bg-white/60 p-2.5">
+    <li className="rounded-xl border border-line bg-surface/60 p-2.5">
       <div className="flex items-center gap-2">
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: speakerColor(sp.key) }} aria-hidden />
         <Input aria-label={`Name for ${sp.name}`} value={name} className="h-8" onChange={(e) => setName(e.target.value)}
@@ -59,7 +59,7 @@ function SpeakerRow({ m, sp, others, reload }: { m: MeetingDetail; sp: Speaker; 
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-xs text-muted">
         <span className="tabular">{sp.segments} lines · {clock(sp.talk_s)}</span>
-        {sp.auto && <Badge tone="sage" title="Named from a voice PIP remembers">recognised</Badge>}
+        {sp.auto && <Badge tone="ok" title="Named from a voice PIP remembers">recognised</Badge>}
         {dirty && <label className="flex items-center gap-1"><input type="checkbox" aria-label="Remember this voice" checked={remember}
           onChange={(e) => setRemember(e.target.checked)} /> Remember this voice</label>}
         {others.length > 0 && (
@@ -93,12 +93,12 @@ function SegmentRow({ m, seg, speakers, playing, hit, onSeek, reload }: {
   };
   return (
     <li className={cn("group grid grid-cols-[46px_minmax(0,1fr)] items-start gap-x-2 rounded-lg px-2 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_60px]",
-      playing ? "bg-amber-soft/70" : hit ? "bg-[#fff4c2]" : "hover:bg-paper-2/60")} data-testid="segment">
+      playing ? "bg-accent-soft/70" : hit ? "bg-highlight" : "hover:bg-paper-2/60")} data-testid="segment">
       <button className="tabular pt-1 text-left text-[11px] text-muted hover:text-ink" onClick={() => onSeek(seg.start_s)}
         aria-label={`Play from ${clock(seg.start_s)}`}>[{clock(seg.start_s)}]</button>
       <div className="min-w-0">
         <select aria-label="Speaker of this line" value={seg.speaker_key}
-          className="-ml-1 h-6 max-w-full rounded-md border border-transparent bg-transparent px-1 text-xs font-bold hover:border-line focus:border-amber"
+          className="-ml-1 h-6 max-w-full rounded-md border border-transparent bg-transparent px-1 text-xs font-bold hover:border-line focus:border-accent"
           style={{ color: speakerColor(seg.speaker_key) }} onChange={async (e) => {
             await run(() => api.patchSegment(m.id, seg.id, { speaker_key: e.target.value }));
             reload();
@@ -221,7 +221,7 @@ function TrimDialog({ m, at, seek, onOpenChange, onDone }: {
           <span className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `calc(${pct(end)} - 2px)` }} aria-hidden />
         </div>
         <div className="flex justify-between text-[11px] text-muted tabular"><span>0:00</span><span>{clock(total)}</span></div>
-        <p className="text-sm tabular" role="status">{problem ? <span className="text-[#8a3b2e]">{problem}</span> : <>
+        <p className="text-sm tabular" role="status">{problem ? <span className="text-danger">{problem}</span> : <>
           Keeps <b>{clock(start)}–{clock(end)}</b> ({clock(end - start)} of {clock(total)})
           {start >= 1 && <>; takes off the first <b>{clock(start)}</b>{m.segments.length > 0 && ` (${lines(before)})`}</>}
           {!endOpen && <>; takes off the last <b>{clock(total - end)}</b>{m.segments.length > 0 && ` (${lines(after)})`}</>}.</>}</p>
@@ -316,7 +316,7 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
               const t = toSec(a.said_at);
               return (
                 <tr key={i} className="border-t border-line align-top">
-                  <td className="px-3 py-2 font-semibold">{a.owner ?? "—"}{a.mine && <Badge tone="sage" className="ml-1">you</Badge>}</td>
+                  <td className="px-3 py-2 font-semibold">{a.owner ?? "—"}{a.mine && <Badge tone="ok" className="ml-1">you</Badge>}</td>
                   <td className="px-3 py-2">{a.task}{a.status && a.status !== "new" && <Badge className="ml-1">{a.status === "dismissed" ? "not for me" : a.status}</Badge>}</td>
                   <td className="px-3 py-2 text-muted">{a.due_date ?? a.due ?? "—"}</td>
                   <td className="px-3 py-2">{t !== null ? <button className="tabular text-xs text-muted hover:text-ink" onClick={() => seek(t)}>[{a.said_at}]</button> : "—"}</td>
@@ -324,7 +324,7 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
             })}</tbody>
           </table></div>}
       {(s.topics?.length ?? 0) > 0 && <div className="mt-5 flex flex-wrap gap-1.5">{s.topics?.map((t) => <Badge key={t}>{t}</Badge>)}</div>}
-      {s.template_error && <p className="mt-3 text-xs text-[#8a3b2e]">The "{s.template_name}" format failed, so the standard one is shown: {s.template_error}</p>}
+      {s.template_error && <p className="mt-3 text-xs text-danger">The "{s.template_name}" format failed, so the standard one is shown: {s.template_error}</p>}
       <p className="mt-5 text-xs text-muted">Summary by {m.summary_engine?.startsWith("local/") ? `this PC (${m.summary_engine.slice(6)})`
         : m.summary_engine?.startsWith("upload") ? "another AI (uploaded)" : m.summary_engine ?? "AI"}
         {m.vault_note && <> · in Obsidian: <span className="break-all">{m.vault_note}</span></>}</p>
@@ -514,7 +514,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
           {m.summary_status === "QUEUED" ? "Waiting its turn (transcriptions and voice commands go first)…"
             : part ? `Writing the note on this PC — step ${Math.min(part.part + 1, part.parts)} of ${part.parts}…` : "Writing the note…"}</p>}
         {busy === "kimi" && <p role="status" className="mb-3 text-sm text-muted">Asking Kimi…</p>}
-        {m.summary_status === "FAILED" && m.summary_error && <p className="mb-3 text-sm text-[#8a3b2e]">The note couldn't be made: {m.summary_error}</p>}
+        {m.summary_status === "FAILED" && m.summary_error && <p className="mb-3 text-sm text-danger">The note couldn't be made: {m.summary_error}</p>}
         {m.summary ? <SummaryDoc m={m} seek={seek} reload={reload} /> : !summarizing && <Empty>{ready
           ? "No note yet. Press Generate note - it's written on this PC (pick another AI in the menu next to it)."
           : "The note is written after the transcript is ready."}</Empty>}
@@ -539,13 +539,13 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
           { label: <span className="flex items-center gap-1.5">{m.archived ? <ArchiveRestore size={13} /> : <Archive size={13} />} {m.archived ? "Restore" : "Archive"}</span>,
             hint: m.archived ? "Back into search and the calendar" : "Keep it, but out of search and the calendar", disabled: m.status === "RECORDING",
             onSelect: () => void act("archive", () => api.archiveMeeting(m.id, !m.archived)) },
-          { label: <span className="flex items-center gap-1.5 text-[#8a3b2e]"><Trash2 size={13} /> Delete</span>, disabled: m.status === "RECORDING", onSelect: () => setDlg("delete") }]} />
+          { label: <span className="flex items-center gap-1.5 text-danger"><Trash2 size={13} /> Delete</span>, disabled: m.status === "RECORDING", onSelect: () => setDlg("delete") }]} />
       </div>
       {m.status === "TRANSCRIBING" && (
         <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-label="Transcription progress"
           aria-valuenow={Math.round(m.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-amber transition-[width] duration-700" style={{ width: `${m.progress * 100}%` }} /></div>)}
-      {m.status === "FAILED" && <p className="mb-3 flex items-center gap-3 text-sm text-[#8a3b2e]">{m.error}
+          <div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${m.progress * 100}%` }} /></div>)}
+      {m.status === "FAILED" && <p className="mb-3 flex items-center gap-3 text-sm text-danger">{m.error}
         <Button size="sm" onClick={() => void act("retry", () => api.retryMeeting(m.id))}>Try again</Button></p>}
 
       <div className="mb-2 flex gap-1 lg:hidden" role="tablist" aria-label="Review">
@@ -553,7 +553,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
           <button key={k} role="tab" type="button" aria-selected={pane === k} onClick={() => setPane(k)}
             className={cn("rounded-full px-3 py-1 text-sm font-semibold", pane === k ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
       </div>
-      <div ref={split} className="flex min-h-0 rounded-2xl border border-line bg-white/80 p-3 lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
+      <div ref={split} className="flex min-h-0 rounded-2xl border border-line bg-surface/80 p-3 lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
         <div className={cn("min-w-0 flex-1 lg:block lg:w-[var(--tw)] lg:flex-none", pane === "transcript" ? "block" : "hidden")}>{transcriptPane}</div>
         <div role="separator" aria-orientation="vertical" aria-label="Resize transcript and note" tabIndex={0}
           aria-valuenow={Math.round(ratio * 100)} aria-valuemin={30} aria-valuemax={62} onPointerDown={drag}
@@ -562,7 +562,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
             if (d) { e.preventDefault(); const v = Math.min(0.62, Math.max(0.3, ratio + d)); setRatio(v); localStorage.setItem(RATIO_KEY, String(v)); }
           }}
           className="group mx-1 hidden w-3 shrink-0 cursor-col-resize items-center justify-center border-x border-transparent lg:flex">
-          <span className="h-full w-px bg-line group-hover:bg-amber group-focus:bg-amber" />
+          <span className="h-full w-px bg-line group-hover:bg-accent group-focus:bg-accent" />
         </div>
         <div className={cn("min-w-0 flex-1 lg:block lg:pl-2", pane === "summary" ? "block" : "hidden")}>{summaryPane}</div>
       </div>

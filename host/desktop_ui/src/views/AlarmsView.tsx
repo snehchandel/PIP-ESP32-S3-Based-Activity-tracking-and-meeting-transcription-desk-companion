@@ -62,7 +62,7 @@ export default function AlarmsView() {
           {!state || state.alarms.length === 0 ? <Empty>No alarms yet.</Empty> : (
             <ul className="space-y-2">
               {state.alarms.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/60 px-3 py-2">
+                <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2">
                   <span className="tabular text-xl font-black">{a.local_hhmm}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{a.title}</p>
@@ -70,7 +70,7 @@ export default function AlarmsView() {
                       : (a.rrule_days ?? "").replaceAll(",", " ")} · {soundLabel(a)}</p>
                   </div>
                   {!a.enabled && <Badge>off</Badge>}
-                  {a.ack_state === "SNOOZED" && <Badge tone="amber">snoozed</Badge>}
+                  {a.ack_state === "SNOOZED" && <Badge tone="accent">snoozed</Badge>}
                   <Button size="sm" onClick={async () => {
                     const r = await run(() => api.testAlarm(a.id));
                     if (r) setNote(r.sent_to_device ? "Ringing on PIP now." : "Ringing here — PIP is not connected.");
@@ -108,7 +108,7 @@ export default function AlarmsView() {
               <div><Label htmlFor="al-snooze">Snooze (min)</Label><Input id="al-snooze" type="number" min={1} max={60} value={f.snooze_min} onChange={(e) => set("snooze_min", Number(e.target.value))} /></div>
             </div>
             {f.audio_mode === "TTS" && (
-              <div className="space-y-2 rounded-xl border border-line bg-white/60 p-3">
+              <div className="space-y-2 rounded-xl border border-line bg-surface/60 p-3">
                 <div><Label htmlFor="al-voice">Voice</Label>
                   <Select id="al-voice" value={f.voice} onChange={(e) => set("voice", e.target.value)}>
                     <option value="">Default wake-up voice ({settings?.alarm_voice_female ?? "female"})</option>
@@ -129,12 +129,12 @@ export default function AlarmsView() {
                 <audio ref={audio} className="hidden" />
               </div>)}
             {f.audio_mode === "WAV" && <div><Label htmlFor="al-wav">WAV file path</Label><Input id="al-wav" value={f.audio_path} onChange={(e) => set("audio_path", e.target.value)} /></div>}
-            {ttsFallback && <Badge tone="amber">Offline fallback: PIP will play its built-in chime</Badge>}
+            {ttsFallback && <Badge tone="accent">Offline fallback: PIP will play its built-in chime</Badge>}
             <div><Label htmlFor="al-task">Linked task</Label>
               <Select id="al-task" value={f.task_id} onChange={(e) => set("task_id", e.target.value)}>
                 <option value="">None</option>{state?.tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</Select></div>
             <div className="flex items-center gap-2 text-sm">
-              <input id="al-enabled" type="checkbox" className="h-4 w-4 accent-[#18181b]" checked={f.enabled}
+              <input id="al-enabled" type="checkbox" className="h-4 w-4 accent-ink" checked={f.enabled}
                 onChange={(e) => set("enabled", e.target.checked)} />
               <label htmlFor="al-enabled">Enabled</label>
             </div>

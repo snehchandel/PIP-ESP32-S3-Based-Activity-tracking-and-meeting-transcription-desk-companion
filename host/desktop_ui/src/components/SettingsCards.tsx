@@ -44,7 +44,7 @@ export function ApiKeyCard({ s, onChange }: { s: Settings; onChange: (s: Setting
   };
   return (
     <Card aria-label="Kimi API key">
-      <CardTitle aside={k.configured ? <Badge tone="sage">Kimi active · {k.hint}</Badge> : <Badge tone="amber">AI not set up</Badge>}>
+      <CardTitle aside={k.configured ? <Badge tone="ok">Kimi active · {k.hint}</Badge> : <Badge tone="accent">AI not set up</Badge>}>
         <span className="inline-flex items-center gap-2"><KeyRound size={16} aria-hidden /> Kimi (Moonshot) API key</span></CardTitle>
       <p className="mb-3 text-sm text-muted">
         PIP uses Kimi to break your brain dumps into steps. Without a working key PIP shows
@@ -72,7 +72,7 @@ export function ApiKeyCard({ s, onChange }: { s: Settings; onChange: (s: Setting
       )}
       {busy && <p className="mt-2 flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Working…</p>}
       {result && !busy && (
-        <p role="status" className={`mt-2 flex items-center gap-2 text-sm ${result.ok ? "text-sage" : "text-[#8a3b2e]"}`}>
+        <p role="status" className={`mt-2 flex items-center gap-2 text-sm ${result.ok ? "text-ok" : "text-danger"}`}>
           {result.ok ? <CheckCircle2 size={15} aria-hidden /> : <XCircle size={15} aria-hidden />} {result.detail}</p>
       )}
     </Card>
@@ -124,13 +124,13 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
       <dl className="mb-4 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
         <dt className="text-muted">Speech-to-text</dt>
         <dd className="flex flex-wrap items-center gap-2">
-          <Badge tone={s.stt_ready ? "sage" : "neutral"}>{s.stt_ready ? "Ready" : s.stt_loading ? "Loading…" : "Not loaded"}</Badge>
+          <Badge tone={s.stt_ready ? "ok" : "neutral"}>{s.stt_ready ? "Ready" : s.stt_loading ? "Loading…" : "Not loaded"}</Badge>
           <span className="text-xs text-muted">{s.stt}</span>
           {!s.stt_ready && !s.stt_loading && <Button size="sm" onClick={async () => {
             const r = await run(() => api.preloadStt()); if (r) onChange(r); }}>Load now</Button>}
         </dd>
         <dt className="text-muted">Text-to-speech</dt>
-        <dd><Badge tone={s.tts_enabled ? "sage" : "neutral"}>{s.tts_enabled ? "Piper" : "Chimes only"}</Badge>
+        <dd><Badge tone={s.tts_enabled ? "ok" : "neutral"}>{s.tts_enabled ? "Piper" : "Chimes only"}</Badge>
           <span className="ml-2 text-xs text-muted">{s.tts}</span></dd>
       </dl>
       {s.voices.length > 0 && (
@@ -187,8 +187,8 @@ export function GpuSpeechCard() {
   const pct = g.total_mb ? Math.min(100, Math.round((g.done_mb / g.total_mb) * 100)) : 0;
   return (
     <Card aria-label="GPU speech">
-      <CardTitle aside={g.gpu_in_use ? <Badge tone="sage">Using the GPU</Badge>
-        : g.installed ? <Badge tone="amber">Restart needed</Badge> : <Badge tone="neutral">CPU</Badge>}>
+      <CardTitle aside={g.gpu_in_use ? <Badge tone="ok">Using the GPU</Badge>
+        : g.installed ? <Badge tone="accent">Restart needed</Badge> : <Badge tone="neutral">CPU</Badge>}>
         <span className="inline-flex items-center gap-2"><Cpu size={16} aria-hidden /> GPU speech</span></CardTitle>
       <p className="mb-3 text-sm text-muted">
         {g.gpu ? `${g.gpu} found. ` : ""}Speech-to-text runs much faster on the graphics card (an hour-long meeting in
@@ -200,7 +200,7 @@ export function GpuSpeechCard() {
           <p className="mt-1 text-xs text-muted">{g.state === "unpacking" ? "Unpacking…" : `Downloading… ${g.done_mb} of ${g.total_mb} MB`}</p>
         </div>
       )}
-      {g.state === "error" && <p role="alert" className="mb-3 text-sm text-amber-ink">Download failed: {g.error}</p>}
+      {g.state === "error" && <p role="alert" className="mb-3 text-sm text-accent-ink">Download failed: {g.error}</p>}
       <div className="flex flex-wrap gap-2">
         {!g.installed && !busy && <Button variant="primary" onClick={async () => {
           const r = await run(() => api.installGpuPack()); if (r) setG(r); }}>Download GPU speech</Button>}
@@ -274,7 +274,7 @@ export function MeetingAiCard() {
       <div className="mt-3 rounded-xl border border-line bg-paper-2 p-3 text-sm">
         <p className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">Local AI</span>
-          <Badge tone={ai.model_ready ? "sage" : "neutral"}>{ai.model_ready ? "Ready" : ai.running ? "Model missing" : "Not running"}</Badge>
+          <Badge tone={ai.model_ready ? "ok" : "neutral"}>{ai.model_ready ? "Ready" : ai.running ? "Model missing" : "Not running"}</Badge>
           <span className="text-xs text-muted">{ai.detail}</span>
         </p>
         {!ai.running && <p className="mt-2 text-xs text-muted">Install Ollama from ollama.com (it runs in the background and

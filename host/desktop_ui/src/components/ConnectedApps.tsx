@@ -43,7 +43,7 @@ export function ConnectionsPanel() {
         <div className="grid gap-2 sm:grid-cols-2">
           {tiles.map(([k, Icon, title, hint]) => (
             <button key={k} type="button" onClick={() => setW(k)}
-              className="flex items-start gap-3 rounded-2xl border border-line bg-white/60 px-4 py-3 text-left hover:bg-white">
+              className="flex items-start gap-3 rounded-2xl border border-line bg-surface/60 px-4 py-3 text-left hover:bg-surface">
               <Icon size={20} className="mt-0.5 shrink-0" aria-hidden />
               <span><span className="block font-semibold">{title}</span><span className="text-sm text-muted">{hint}</span></span>
             </button>))}
@@ -54,7 +54,7 @@ export function ConnectionsPanel() {
         <CardTitle>Connected</CardTitle>
         {!info ? null : info.apps.length === 0 ? <p className="text-sm text-muted">Nothing connected yet.</p> : (
           <ul className="space-y-2">{info.apps.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/60 px-3 py-2">
+            <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2">
               {a.kind === "phone" ? <Smartphone size={15} aria-hidden /> : <Bot size={15} aria-hidden />}
               <span className="font-semibold">{a.name}</span>
               <span className="text-xs text-muted">{ago(a.last_used_at)}</span>
@@ -74,12 +74,12 @@ export function ConnectionsPanel() {
       </Card>
 
       {lan && <Card aria-label="Home network">
-        <CardTitle aside={<Badge tone={lan.enabled ? "sage" : "neutral"}>{lan.enabled ? "On" : "Off"}</Badge>}>
+        <CardTitle aside={<Badge tone={lan.enabled ? "ok" : "neutral"}>{lan.enabled ? "On" : "Off"}</Badge>}>
           <span className="inline-flex items-center gap-2"><Wifi size={16} aria-hidden /> Reachable on my home network</span></CardTitle>
         <p className="text-sm text-muted">Needed for phones and apps on other devices (connecting a phone turns it on). Every call needs a key;
           this PC's own app stays private.</p>
         {lan.enabled && lan.urls.map((u) => <p key={u} className="mt-1 font-mono text-xs">{u}</p>)}
-        {lan.error && <p className="mt-1 text-sm text-[#8a3b2e]">{lan.error}</p>}
+        {lan.error && <p className="mt-1 text-sm text-danger">{lan.error}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button disabled={busy} onClick={async () => { setBusy(true); await run(() => api.setLan(!lan.enabled)); setBusy(false); load(); }}>
             {lan.enabled ? "Turn off" : "Turn on"}</Button>

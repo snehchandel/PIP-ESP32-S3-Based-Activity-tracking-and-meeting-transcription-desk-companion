@@ -11,10 +11,10 @@ import { Badge, Input, Label } from "./ui/primitives";
 /* The local AI models to choose from: what each is good for, its download size, whether it fits this PC's GPU,
    and Download / Use / Remove. The user decides; PIP only marks a recommendation. */
 
-const FIT: Record<LocalModelFit, { label: string; tone: "sage" | "amber" | "neutral"; title: string }> = {
-  gpu: { label: "Fits your GPU", tone: "sage", title: "Runs fully on the graphics card: fast" },
-  mixed: { label: "GPU + RAM, slower", tone: "amber", title: "Split between graphics card and memory: works, a few times slower" },
-  cpu: { label: "CPU only, slow", tone: "amber", title: "No usable graphics card memory: runs from RAM, slowly" },
+const FIT: Record<LocalModelFit, { label: string; tone: "ok" | "accent" | "neutral"; title: string }> = {
+  gpu: { label: "Fits your GPU", tone: "ok", title: "Runs fully on the graphics card: fast" },
+  mixed: { label: "GPU + RAM, slower", tone: "accent", title: "Split between graphics card and memory: works, a few times slower" },
+  cpu: { label: "CPU only, slow", tone: "accent", title: "No usable graphics card memory: runs from RAM, slowly" },
   too_big: { label: "Too big for this PC", tone: "neutral", title: "Not enough graphics or system memory" },
 };
 
@@ -59,7 +59,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
         <span className="text-xs text-muted">This PC: {hw.gpu ? `${hw.gpu} (${hw.vram_gb} GB)` : "no NVIDIA GPU found"} · {hw.ram_gb} GB RAM</span>
       </div>
       {rec && !rec.installed && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-xl border border-sage/40 bg-white/70 p-2.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-xl border border-ok/40 bg-surface/70 p-2.5">
           <span className="text-sm">Recommended for this PC: <b>{rec.name}</b>
             <span className="text-xs text-muted"> · {rec.size_gb} GB · {FIT[rec.fit].label}</span></span>
           {busyWith === rec.name
@@ -75,15 +75,15 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
           const fit = FIT[c.fit];
           const downloading = busyWith === c.name;
           return (
-            <li key={c.name} className={cn("rounded-xl border bg-white/70 p-2.5", c.in_use ? "border-ink" : "border-line",
+            <li key={c.name} className={cn("rounded-xl border bg-surface/70 p-2.5", c.in_use ? "border-ink" : "border-line",
               c.fit === "too_big" && !c.installed && "opacity-60")}>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold">{c.name}</span>
                 <span className="text-xs text-muted">{c.family} {c.params} · {c.size_gb} GB</span>
-                <span className="text-xs tracking-tight text-amber" title={`Summary quality ${c.quality} of 5`} aria-label={`quality ${c.quality} of 5`}>
+                <span className="text-xs tracking-tight text-accent" title={`Summary quality ${c.quality} of 5`} aria-label={`quality ${c.quality} of 5`}>
                   {stars(c.quality)}</span>
-                {c.recommended && <Badge tone="sage">Recommended</Badge>}
-                {c.in_use && <Badge tone="sage"><Check size={11} aria-hidden /> In use</Badge>}
+                {c.recommended && <Badge tone="ok">Recommended</Badge>}
+                {c.in_use && <Badge tone="ok"><Check size={11} aria-hidden /> In use</Badge>}
               </div>
               <p className="mt-0.5 text-xs text-muted">{c.note}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -104,16 +104,16 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
               </div>
               {downloading && <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper-2" role="progressbar"
                 aria-label={`Downloading ${c.name}`} aria-valuenow={d.pull.percent ?? 0} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full rounded-full bg-amber transition-[width]" style={{ width: `${d.pull.percent ?? 0}%` }} /></div>}
+                <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${d.pull.percent ?? 0}%` }} /></div>}
             </li>
           );
         })}
         {d.other_installed.map((o) => (
-          <li key={o.name} className={cn("flex flex-wrap items-center gap-2 rounded-xl border bg-white/70 p-2.5",
+          <li key={o.name} className={cn("flex flex-wrap items-center gap-2 rounded-xl border bg-surface/70 p-2.5",
             o.in_use ? "border-ink" : "border-line")}>
             <span className="font-semibold">{o.name}</span>
             <span className="text-xs text-muted">{o.size_gb} GB · downloaded (not in PIP's list)</span>
-            {o.in_use && <Badge tone="sage"><Check size={11} aria-hidden /> In use</Badge>}
+            {o.in_use && <Badge tone="ok"><Check size={11} aria-hidden /> In use</Badge>}
             <span className="ml-auto flex gap-1.5">
               {!o.in_use && <Button size="sm" onClick={() => void use(o.name)}>Use</Button>}
               {!o.in_use && <Button size="sm" variant="ghost" aria-label={`Remove ${o.name}`} onClick={() => setRemove(o.name)}>
@@ -124,7 +124,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
       </ul>
       {hidden > 0 && <button className="mt-1 text-xs font-semibold text-muted underline" onClick={() => setShowBig(true)}>
         Show {hidden} model(s) too big for this PC</button>}
-      {d.pull.error && <p className="mt-1 text-xs text-[#8a3b2e]" role="status">Download of {d.pull.model} failed: {d.pull.error}</p>}
+      {d.pull.error && <p className="mt-1 text-xs text-danger" role="status">Download of {d.pull.model} failed: {d.pull.error}</p>}
       <div className="mt-2 flex gap-2">
         <Input aria-label="Any other Ollama model name" placeholder="Any other model from ollama.com/library, e.g. llama3.2:1b"
           value={other} onChange={(e) => setOther(e.target.value)} className="h-8" />

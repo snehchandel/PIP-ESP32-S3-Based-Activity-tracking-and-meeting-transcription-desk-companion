@@ -83,9 +83,9 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             onNext={next} nextLabel="Let's set it up" skip={() => void finish()}>
             <div className="flex items-center gap-4"><PipMark size={64} />
               <ul className="space-y-2 text-sm">
-                <li className="flex gap-2"><ShieldCheck size={18} className="shrink-0 text-sage" aria-hidden /> Meetings are recorded, transcribed and summarised on this PC. Nothing leaves it unless you choose to.</li>
-                <li className="flex gap-2"><Mic size={18} className="shrink-0 text-sage" aria-hidden /> Record with the PIP board, this PC's microphone, or your phone.</li>
-                <li className="flex gap-2"><Sparkles size={18} className="shrink-0 text-sage" aria-hidden /> Get the summary, decisions and your action items - ready for your calendar.</li>
+                <li className="flex gap-2"><ShieldCheck size={18} className="shrink-0 text-ok" aria-hidden /> Meetings are recorded, transcribed and summarised on this PC. Nothing leaves it unless you choose to.</li>
+                <li className="flex gap-2"><Mic size={18} className="shrink-0 text-ok" aria-hidden /> Record with the PIP board, this PC's microphone, or your phone.</li>
+                <li className="flex gap-2"><Sparkles size={18} className="shrink-0 text-ok" aria-hidden /> Get the summary, decisions and your action items - ready for your calendar.</li>
               </ul></div>
             <p className="mt-6 text-xs text-muted">About 3 minutes. Every step can be skipped and changed later in Settings.</p>
           </Shell>)}
@@ -97,7 +97,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                 ["pip", "The PIP board", Mic, "PIP on your desk records the room. Plug it in with the USB cable once."],
                 ["phone", "My phone", Smartphone, "iPhone or Android, on the same Wi-Fi. No app to install."]] as const).map(([k, label, Icon, hint]) => (
                 <button key={k} type="button" role="checkbox" aria-checked={with_.includes(k)} onClick={() => toggle(k)}
-                  className={cn("flex items-start gap-3 rounded-2xl border px-4 py-3 text-left", with_.includes(k) ? "border-ink bg-white" : "border-line bg-white/50 hover:bg-white")}>
+                  className={cn("flex items-start gap-3 rounded-2xl border px-4 py-3 text-left", with_.includes(k) ? "border-ink bg-surface" : "border-line bg-surface/50 hover:bg-surface")}>
                   <Icon size={20} className="mt-0.5 shrink-0" aria-hidden />
                   <span className="flex-1"><span className="block font-semibold">{label}</span><span className="text-sm text-muted">{hint}</span></span>
                   <span className={cn("mt-1 flex h-5 w-5 items-center justify-center rounded-md border", with_.includes(k) ? "border-ink bg-ink text-paper" : "border-line")}>
@@ -115,7 +115,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
 
         {id === "mic" && (
           <Shell {...common} title="Check your microphone" why="Pick the one you'll use in meetings and say a few words." onNext={next} skip={next}>
-            {mics.length === 0 ? <p className="text-sm text-[#8a3b2e]">Windows doesn't list a microphone. Plug one in - you can do this later.</p> : (
+            {mics.length === 0 ? <p className="text-sm text-danger">Windows doesn't list a microphone. Plug one in - you can do this later.</p> : (
               <div className="space-y-3">
                 <div className="flex gap-2">
                   <Select aria-label="Microphone" value={mic} onChange={(e) => { setMic(e.target.value); setLevel(null); }}>
@@ -124,7 +124,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                     {level === "busy" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Mic size={14} aria-hidden />} Test</Button>
                 </div>
                 {level === "busy" && <p className="text-sm text-muted">Listening - say something…</p>}
-                {level && level !== "busy" && <p role="status" className={cn("text-sm", level.verdict === "good" ? "text-sage" : "text-[#8a3b2e]")}>
+                {level && level !== "busy" && <p role="status" className={cn("text-sm", level.verdict === "good" ? "text-ok" : "text-danger")}>
                   {level.verdict === "good" ? "Sounds good." : level.verdict === "quiet" ? "A bit quiet - move closer or turn it up in Windows › Sound." : "Nothing heard. Is it muted? Try another one."}</p>}
                 {mics.find((m) => m.id === mic)?.bluetooth && <p className="text-xs text-muted">This looks like a Bluetooth headset: its microphone records at phone-call quality. The PC's own microphone usually sounds better.</p>}
               </div>)}
@@ -143,7 +143,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                 <p className="text-xs text-muted">Without it, meetings are still recorded and transcribed. Summaries can use Kimi instead (Settings › Meetings).</p>
               </div>
             ) : ai.model_ready ? (
-              <p className="flex items-center gap-2 text-sm text-sage"><Check size={16} aria-hidden /> Ready: {ai.model}.</p>
+              <p className="flex items-center gap-2 text-sm text-ok"><Check size={16} aria-hidden /> Ready: {ai.model}.</p>
             ) : ai.pull.active ? (
               <p className="flex items-center gap-2 text-sm"><Loader2 size={14} className="animate-spin" aria-hidden /> Downloading {ai.pull.model}… {ai.pull.status}
                 <span className="text-muted">- you can go on, it carries on in the background.</span></p>
@@ -151,7 +151,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
               <div className="space-y-2 text-sm">
                 <p>Ollama is running. PIP needs its summary model, <b>{ai.model}</b> (about 5 GB).</p>
                 <Button variant="primary" onClick={() => void run(() => api.pullLocalModel(ai.model, true)).then(load)}><Cpu size={14} aria-hidden /> Download it</Button>
-                {ai.pull.error && <p className="text-[#8a3b2e]">{ai.pull.error}</p>}
+                {ai.pull.error && <p className="text-danger">{ai.pull.error}</p>}
               </div>
             )}
             <p className="mt-4 text-xs text-muted">The speech model that turns recordings into text downloads once, with the first meeting (a few minutes).</p>
@@ -160,7 +160,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
         {id === "pip" && (
           <Shell {...common} title="Connect the PIP board" why="Plug PIP into this PC with the USB cable once - that pairs it. Then it can use Wi-Fi."
             onNext={next} skip={next}>
-            <p className={cn("mb-3 flex items-center gap-2 text-sm", st?.pip.connected ? "text-sage" : "text-muted")}>
+            <p className={cn("mb-3 flex items-center gap-2 text-sm", st?.pip.connected ? "text-ok" : "text-muted")}>
               {st?.pip.connected ? <><Check size={16} aria-hidden /> PIP is connected ({st.pip.transport === "USB_HARDWARE" ? "USB cable" : st.pip.transport.toLowerCase()}).</>
                 : <><Loader2 size={14} className="animate-spin" aria-hidden /> Waiting for PIP… plug it in with a USB-C data cable.</>}</p>
             {st?.pip.connected && <ConnectionCard />}
@@ -173,14 +173,14 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
           <Shell {...common} title="Connect your phone" why="Scan a QR code with the phone's camera. Your phone and this PC need to be on the same Wi-Fi."
             onNext={next} skip={next}>
             <Button variant="primary" onClick={() => setPhone(true)}><Smartphone size={14} aria-hidden /> Show the QR code</Button>
-            {(st?.apps ?? 0) > 0 && <p className="mt-3 flex items-center gap-2 text-sm text-sage"><Check size={16} aria-hidden /> A phone or app is connected.</p>}
+            {(st?.apps ?? 0) > 0 && <p className="mt-3 flex items-center gap-2 text-sm text-ok"><Check size={16} aria-hidden /> A phone or app is connected.</p>}
             {phone && <PhoneWizard open onOpenChange={setPhone} onDone={load} />}
           </Shell>)}
 
         {id === "kimi" && (
           <Shell {...common} title="Planning with Kimi (optional)" why="For brain dumps: Kimi turns what you say into one focus task with small steps. It needs a Moonshot API key."
             onNext={next} skip={next}>
-            {st?.kimi_key ? <p className="flex items-center gap-2 text-sm text-sage"><Check size={16} aria-hidden /> A Kimi key is set.</p> : (
+            {st?.kimi_key ? <p className="flex items-center gap-2 text-sm text-ok"><Check size={16} aria-hidden /> A Kimi key is set.</p> : (
               <p className="text-sm text-muted">Add your key later in <b>Settings › Kimi</b> (it's stored in Windows' credential manager). Meetings work without it.</p>)}
           </Shell>)}
 

@@ -4,11 +4,10 @@ import { api } from "../api/client";
 import { fmtMs, useLive, usePip } from "../api/live";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
-import { Card } from "./ui/primitives";
+import { Card, Dial, StepBars } from "./ui/primitives";
 
-/* Today's slim "Now focusing" strip. The Focus page owns the full timer, the step controls and the step list;
-   this only shows what is running and offers the one button you need right now (start/pause, next step, back
-   from a break), so the two pages never show the same big timer twice. */
+/* Today's hero (docs/BRAND.md §1: one thing at a time): the step in focus, its dial and the one button you need
+   right now (start/pause, next step, back from a break). The Focus page owns the step list and the step tools. */
 export function NowFocusing() {
   const { state, run } = useLive();
   const pip = usePip();
@@ -21,8 +20,14 @@ export function NowFocusing() {
 
   if (!state || !task) {
     return (
-      <Card aria-label="Now focusing" className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-        <p className="text-sm text-muted">Nothing in focus yet. Dump a thought above{pip.known ? " (or hold KEY on PIP)" : ""} and pick one thing.</p>
+      <Card aria-label="Now focusing" className="flex flex-wrap items-center gap-5 px-6 py-5">
+        <Dial remainingMs={0} totalMs={1} running={false} label="--:--" size={92} ariaLabel="No timer running" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Nothing in focus</p>
+          <p className="mt-1 text-lg font-semibold">Pick one thing.</p>
+          <p className="mt-0.5 text-sm text-muted">Dump a thought above{pip.known ? " or hold KEY on PIP" : ""}, then start it
+            from Today or a parked tangent.</p>
+        </div>
         {openFocus}
       </Card>
     );
@@ -34,48 +39,56 @@ export function NowFocusing() {
   const running = t.state === "RUNNING";
   const done = state.ui_state === "STEP_DONE";
   const onBreak = state.ui_state === "BREAK";
-  const pct = t.total_ms ? Math.min(100, ((t.total_ms - t.remaining_ms) / t.total_ms) * 100) : 0;
-  const label = onBreak ? "On a break" : done ? "Step done!" : running ? "Now focusing" : t.started ? "Paused" : "Up now";
+  const label = onBreak ? "On a break" : done ? "Step done" : running ? "Now focusing" : t.started ? "Paused" : "Up now";
   const line = done ? (step ? `Up next: ${step.title}` : `Done: ${state.done_title}`)
     : onBreak ? "Stretch or grab some water." : step?.title ?? "All steps complete.";
   const time = onBreak ? state.break_remaining_ms : t.remaining_ms;
+  const showDial = (step || onBreak) && !done;
+  const doneCount = task.steps.filter((s) => s.status === "COMPLETED").length;
 
   return (
-    <Card aria-label="Now focusing" className="overflow-hidden px-5 py-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted">
-            <span className={cn(running && "text-sage", done && "text-amber-ink")}>{label}</span>
-            {" · "}{task.title}{step && !onBreak ? ` · step ${idx + 1}/${task.steps.length}` : ""}</p>
-          <p className="truncate text-[15px] font-semibold" title={line}>{line}</p>
-        </div>
-        {(step || onBreak) && !done && (
-          <p className="tabular text-3xl font-black tracking-tight" aria-label="Time remaining" aria-live="off">{fmtMs(time)}</p>
+    <Card aria-label="Now focusing" className="px-6 py-5">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        {showDial ? (
+          <Dial remainingMs={time} totalMs={onBreak ? Math.max(time, 5 * 60_000) : t.total_ms}
+            running={running || onBreak} label={fmtMs(time)} />
+        ) : (
+          <div className="flex h-[132px] w-[132px] shrink-0 flex-col items-center justify-center rounded-full bg-ok-soft text-ok">
+            <span className="tabular text-3xl font-bold">{doneCount}/{task.steps.length}</span>
+            <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em]">steps done</span>
+          </div>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          {done ? (
-            <>
-              {step && <Button size="sm" variant="primary" onClick={() => run(() => api.timer("next"))}>
-                <SkipForward size={15} aria-hidden /> Start next step</Button>}
-              <Button size="sm" onClick={() => run(() => api.timer("break"))}><Coffee size={15} aria-hidden /> Break</Button>
-            </>
-          ) : onBreak ? (
-            <Button size="sm" variant="primary" onClick={() => run(() => api.timer("end-break"))}>I'm back</Button>
-          ) : step ? (
-            <Button size="sm" variant={running ? "outline" : "primary"} aria-keyshortcuts="Space"
-              onClick={() => run(() => api.timer(running ? "pause" : "start"))}>
-              {running ? <><Pause size={15} aria-hidden /> Pause</> : <><Play size={15} aria-hidden /> {t.started ? "Resume" : "Start"}</>}
-            </Button>
-          ) : null}
-          {openFocus}
+        <div className="min-w-0 flex-1 basis-72">
+          <p className="truncate text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            <span className={cn(running && "text-accent-ink", done && "text-ok")}>{label}</span>
+            {" · "}{task.title}</p>
+          <p className="mt-1 text-xl font-bold leading-snug tracking-tight [overflow-wrap:anywhere]">{line}</p>
+          {step && task.steps.length > 1 && (
+            <div className="mt-3 max-w-md">
+              <StepBars total={task.steps.length} current={idx} />
+              <p className="mt-1.5 text-xs text-muted">Step {Math.min(idx + 1, task.steps.length)} of {task.steps.length}
+                {step.duration_min ? ` · ${step.duration_min} min` : ""}</p>
+            </div>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {done ? (
+              <>
+                {step && <Button size="sm" variant="accent" onClick={() => run(() => api.timer("next"))}>
+                  <SkipForward size={15} aria-hidden /> Start next step</Button>}
+                <Button size="sm" onClick={() => run(() => api.timer("break"))}><Coffee size={15} aria-hidden /> Break</Button>
+              </>
+            ) : onBreak ? (
+              <Button size="sm" variant="accent" onClick={() => run(() => api.timer("end-break"))}>I'm back</Button>
+            ) : step ? (
+              <Button size="sm" variant={running ? "outline" : "accent"} aria-keyshortcuts="Space"
+                onClick={() => run(() => api.timer(running ? "pause" : "start"))}>
+                {running ? <><Pause size={15} aria-hidden /> Pause</> : <><Play size={15} aria-hidden /> {t.started ? "Resume" : "Start"}</>}
+              </Button>
+            ) : null}
+            {openFocus}
+          </div>
         </div>
       </div>
-      {!done && !onBreak && step && (
-        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-label="Step progress"
-          aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-ink transition-[width] duration-700" style={{ width: `${pct}%` }} />
-        </div>
-      )}
     </Card>
   );
 }

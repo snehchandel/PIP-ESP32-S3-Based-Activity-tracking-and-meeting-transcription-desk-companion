@@ -44,11 +44,11 @@ function MeetingItemEditor({ item, date, onDone }: { item: CalItem; date: string
     onDone();
   };
   return (
-    <section aria-label={`Decide ${item.title}`} className="rounded-2xl border border-dashed border-[#6d5fc7] bg-white p-4
+    <section aria-label={`Decide ${item.title}`} className="rounded-2xl border border-dashed border-event bg-surface p-4
       max-xl:fixed max-xl:inset-x-4 max-xl:bottom-4 max-xl:z-40 max-xl:mx-auto max-xl:max-w-lg max-xl:shadow-xl">
       <div className="mb-1 flex items-center gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">From a meeting</p>
-        {item.mine ? <Badge tone="sage">yours</Badge> : item.owner ? <Badge>{item.owner}</Badge> : <Badge>no owner</Badge>}
+        {item.mine ? <Badge tone="ok">yours</Badge> : item.owner ? <Badge>{item.owner}</Badge> : <Badge>no owner</Badge>}
         <Button size="icon" variant="ghost" className="ml-auto -mr-2 -mt-1 h-7 w-7" aria-label="Close" onClick={onDone}>
           <X size={15} aria-hidden /></Button>
       </div>
@@ -94,7 +94,7 @@ function ItemEditor({ item, date, onDone }: { item: CalItem; date: string; onDon
     onDone();
   };
   return (
-    <section aria-label={`Edit ${item.title}`} className="rounded-2xl border border-ink bg-white p-4 shadow-[0_1px_0_#0000000a]
+    <section aria-label={`Edit ${item.title}`} className="rounded-2xl border border-ink bg-surface p-4 shadow-[0_1px_0_#0000000a]
       max-xl:fixed max-xl:inset-x-4 max-xl:bottom-4 max-xl:z-40 max-xl:mx-auto max-xl:max-w-lg max-xl:shadow-xl">
       <div className="mb-1 flex items-center gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Editing</p>
@@ -202,15 +202,15 @@ export default function CalendarView() {
                 return (
                   <button key={d.date} onClick={() => setSelected(d.date)} onDoubleClick={() => { setAnchor(d.date); setMode("day"); }}
                     aria-pressed={selected === d.date} aria-label={`${dt.toDateString()}, ${d.items.length} items`}
-                    className={cn("min-h-24 rounded-xl border p-1.5 text-left", selected === d.date ? "border-ink bg-white"
-                      : "border-line bg-white/50 hover:bg-white", out && "opacity-45")}>
-                    <span className={cn("text-xs font-bold", d.date === todayIso() && "rounded-full bg-amber px-1.5 text-white")}>{dt.getDate()}</span>
+                    className={cn("min-h-24 rounded-xl border p-1.5 text-left", selected === d.date ? "border-ink bg-surface"
+                      : "border-line bg-surface/50 hover:bg-surface", out && "opacity-45")}>
+                    <span className={cn("text-xs font-bold", d.date === todayIso() && "rounded-full bg-accent px-1.5 text-on-accent")}>{dt.getDate()}</span>
                     <span className="mt-1 block space-y-0.5">
                       {d.items.slice(0, 4).map((i) => (
                         <span key={i.id} title={i.title}
                           className={cn("block truncate rounded-[4px] border-l-[3px] px-1 py-px text-xs",
-                            ["border-l-ink bg-[#eef0f3]", "border-l-sage bg-sage-soft", "border-l-amber bg-amber-soft",
-                              "border border-dashed border-[#8b7fd6] border-l-[#6d5fc7] bg-white"][i.kind],
+                            ["border-l-ink bg-event-soft", "border-l-ok bg-ok-soft", "border-l-accent bg-accent-soft",
+                              "border border-dashed border-event-line border-l-event bg-surface"][i.kind],
                             i.done && "text-muted line-through opacity-60")}>
                           {i.hhmm ? <span className="tabular font-semibold">{i.hhmm} </span> : null}{i.title}</span>))}
                       {d.items.length > 4 && <span className="block text-xs font-semibold text-muted">+{d.items.length - 4} more</span>}
@@ -240,7 +240,7 @@ export default function CalendarView() {
               {(sel?.items ?? []).map((i) => (
                 <li key={i.id}>
                   <button onClick={() => setPicked({ item: i, date: selected })}
-                    className={cn("flex w-full items-center gap-2 rounded-xl border border-line bg-white/60 px-3 py-2 text-left text-sm hover:bg-white",
+                    className={cn("flex w-full items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2 text-left text-sm hover:bg-surface",
                       picked?.item.id === i.id && "border-ink")}>
                     <span className="tabular w-11 shrink-0 text-xs font-semibold text-muted">{i.hhmm || "any"}</span>
                     <span className={cn("flex-1 truncate", i.done && "text-muted line-through")}>{i.title}</span>

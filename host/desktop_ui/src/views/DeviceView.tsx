@@ -57,7 +57,7 @@ export default function DeviceView() {
         <div className="space-y-4">
           <div className="max-w-full overflow-x-auto"><RlcdMirror scale={1.5} /></div>
           <Card aria-label="Device buttons">
-            <CardTitle aside={isSim ? <Badge tone="sage">Simulator</Badge> : <Badge>{linked ? "Physical board" : "Offline"}</Badge>}>Buttons</CardTitle>
+            <CardTitle aside={isSim ? <Badge tone="ok">Simulator</Badge> : <Badge>{linked ? "Physical board" : "Offline"}</Badge>}>Buttons</CardTitle>
             {isSim && linked ? (
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => press("KEY", "SHORT")}>KEY · click</Button>

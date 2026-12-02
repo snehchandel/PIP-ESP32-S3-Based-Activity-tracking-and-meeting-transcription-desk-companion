@@ -76,7 +76,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_role("button", name="Accept all").click()
     stack.wait(lambda: stack.state()["active_task"], 5, "plan committed")
     log.append("desktop->device: brain dump parsed (steps/starter/parked/alarm) and accepted")
-    page.goto(base + "/focus")  # Focus owns the full timer; Today only has the slim "Now focusing" strip
+    page.goto(base + "/focus")  # Focus owns the step list and tools; Today shows the step in focus with its dial
     page.get_by_role("button", name="Start").click()
     stack.wait(lambda: stack.http.get("/api/v1/device/diagnostics").json()["diag"]["ui_state"] == "RUNNING", 6,
                "device RUNNING")
@@ -101,7 +101,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     assert strip.get_by_role("link", name="Open Focus").count() == 1
     assert page.get_by_role("button", name="Complete step").count() == 0  # the full controls live on Focus only
     assert page.get_by_label("Time remaining").count() == 1
-    log.append("today: one slim Now focusing strip (time left + Open Focus), full timer only on Focus")
+    log.append("today: Now focusing card (dial with time left + Open Focus), one timer per page")
     page.fill("#brain-dump-input", "unsaved thought survives")
     rev = stack.state()["revision"]
     step_id = stack.state()["active_step_id"]

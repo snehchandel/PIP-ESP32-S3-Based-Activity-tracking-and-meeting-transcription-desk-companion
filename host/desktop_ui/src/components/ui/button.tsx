@@ -11,10 +11,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-ink text-paper hover:bg-ink-2",
-        amber: "bg-amber text-white hover:bg-[#d06a12]",
-        outline: "border border-line bg-white/70 text-ink hover:bg-paper-2",
+        accent: "bg-accent text-on-accent hover:bg-accent-hover",
+        outline: "border border-line bg-surface/70 text-ink hover:bg-paper-2",
         ghost: "text-ink-2 hover:bg-paper-2",
-        danger: "border border-line bg-white/70 text-[#8a3b2e] hover:bg-[#f6e6e1]",
+        danger: "border border-line bg-surface/70 text-danger hover:bg-danger-soft",
       },
       size: { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-9 w-9" },
     },

@@ -37,7 +37,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
                     const steps = t.steps.map((x, j) => (j === i ? { ...x, duration_min: Number(e.target.value) } : x));
                     onChange({ ...plan, active_task: { ...t, steps } });
                   }} />
-                {s.is_starter && <Badge tone="amber">starter</Badge>}
+                {s.is_starter && <Badge tone="accent">starter</Badge>}
               </li>
             ))}
           </ol>
@@ -48,10 +48,10 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Scheduled</p>
           <ul className="space-y-1.5">
             {plan.scheduled.map((s, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm">
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
                 <Badge>{s.kind.toLowerCase()}</Badge><span className="flex-1 font-medium">{s.title}</span>
                 <span className="tabular text-xs text-muted">{s.due_local?.replace("T", " ") ?? s.when_text}</span>
-                {s.needs_confirmation && <Badge tone="amber">needs a time check</Badge>}
+                {s.needs_confirmation && <Badge tone="accent">needs a time check</Badge>}
               </li>
             ))}
           </ul>
@@ -72,7 +72,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
           </ul>
         </div>
       )}
-      {plan.clarification_question && <p className="rounded-xl bg-amber-soft px-3 py-2 text-sm text-amber-ink">
+      {plan.clarification_question && <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent-ink">
         {plan.clarification_question}</p>}
     </div>
   );
@@ -107,7 +107,7 @@ export default function VoiceView() {
         : "Type what's on your mind. Review the plan before anything is saved."} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card aria-label="Brain dump input">
-          <CardTitle aside={voice && DEVICE_VOICE.has(voice.status) ? <Badge tone="amber"><Mic size={12} aria-hidden />
+          <CardTitle aside={voice && DEVICE_VOICE.has(voice.status) ? <Badge tone="accent"><Mic size={12} aria-hidden />
             {DEVICE_VOICE_COPY[voice.status]}</Badge> : null}>
             What's on your mind?</CardTitle>
           <label htmlFor="dump-text" className="sr-only">Brain dump text</label>
@@ -119,13 +119,13 @@ export default function VoiceView() {
                 <Button key={id} size="sm" role="radio" aria-checked={activity === id}
                   variant={activity === id ? "primary" : "outline"} onClick={() => setActivity(id)}>{label}</Button>))}
             </div>
-            <Button variant="amber" disabled={!text.trim()} onClick={() => void parse()}><Sparkles size={16} aria-hidden /> Break it down</Button>
+            <Button variant="accent" disabled={!text.trim()} onClick={() => void parse()}><Sparkles size={16} aria-hidden /> Break it down</Button>
           </div>
           <div className="mt-6"><CardTitle id="recent-title">Recent sessions</CardTitle></div>
           {sessions.length === 0 ? <Empty>No sessions yet.</Empty> : (
             <ul className="space-y-1.5" aria-labelledby="recent-title">
               {sessions.slice(0, 6).map((s) => (
-                <li key={s.id} className="rounded-xl border border-line bg-white/60 px-3 py-2 text-sm">
+                <li key={s.id} className="rounded-xl border border-line bg-surface/60 px-3 py-2 text-sm">
                   <div className="flex items-center gap-2"><Badge>{s.status.toLowerCase()}</Badge>
                     <span className="text-xs text-muted">{s.planner_mode}</span></div>
                   <p className="mt-1 line-clamp-2">{s.transcript}</p>

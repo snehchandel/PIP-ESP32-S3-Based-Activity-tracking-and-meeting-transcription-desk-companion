@@ -113,9 +113,11 @@ host**.
    KEY to keep it as a parked note instead.
 
 ## 5. The Companion app
-- **Today:** the overview — a slim **Now focusing** strip (the step in progress, time left, a progress bar, one
-  Start/Pause button and **Open Focus**; after a step: *Start next step* / *Break*; on a break: *I'm back*), then
-  today/tomorrow and parked tangents. The big timer, the step controls and the step list are on **Focus**. **Drag** any task,
+- **Today:** the overview. At the top the next alarm and the weather; then **Now focusing** — the step in progress
+  with a round dial of the time left, a bar per step, one Start/Pause button and **Open Focus** (after a step:
+  *Start next step* / *Break*; on a break: *I'm back*); then today (time, a dot for the kind, the title; the row
+  buttons appear on hover), parked tangents and tomorrow. Items parked from a meeting show the meeting's name; *Show
+  the full item* opens the whole action item. The step controls and the step list are on **Focus**. **Drag** any task,
   reminder or one-time alarm between **Today** and **Tomorrow**, or onto **Parked tangents**; drag a parked item onto
   Today to start it (the row buttons do the same without a mouse). Moving the task in progress sets it down with its
   time left. **Park for later** on the
@@ -183,6 +185,7 @@ host**.
   screen and in the app, plays a confirm chime and says it out loud.
 - **Device:** a live copy of PIP's screen and battery/health info.
 - **Settings:** Kimi API key (see below), speech status, voice picker and "Play on PIP" voice test.
+  **Settings → General → Appearance:** Light (terracotta), Dark (Station night) or *Like Windows* (the default).
 - Keyboard: **Space** start/pause · **N** brain dump · **S** cut in half · **1–8** switch views.
 
 ## 5a. Recording meetings — with PIP, this PC or your phone

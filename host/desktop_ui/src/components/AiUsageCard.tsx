@@ -53,7 +53,7 @@ function DailyChart({ days }: { days: AiUsageDay[] }) {
         ))}
       </svg>
       {h && hover !== null && (
-        <div className="pointer-events-none absolute top-0 z-10 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs shadow-md"
+        <div className="pointer-events-none absolute top-0 z-10 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs shadow-md"
           style={{ left: `clamp(0px, calc(${((L + hover * bw) / W) * 100}% - 60px), calc(100% - 150px))` }}>
           <p className="font-semibold">{day(h.date)}</p>
           <p className="tabular">{usd(h.cost_usd)} · {h.calls} call{h.calls === 1 ? "" : "s"}</p>
@@ -105,8 +105,8 @@ export function AiUsageCard() {
               <div className="h-2.5 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-valuenow={Math.round(pct * 100)}
                 aria-valuemin={0} aria-valuemax={100} aria-label="Share of monthly cap used">
                 <div className="h-full rounded-full bg-ink-2" style={{ width: `${pct * 100}%` }} /></div>
-              <p className={`mt-1 flex items-center gap-1 text-xs font-semibold ${state === "REACHED" ? "text-[#8a3b2e]"
-                : state === "WARN" ? "text-amber-ink" : "text-sage"}`}>
+              <p className={`mt-1 flex items-center gap-1 text-xs font-semibold ${state === "REACHED" ? "text-danger"
+                : state === "WARN" ? "text-accent-ink" : "text-ok"}`}>
                 <StateIcon size={13} aria-hidden />
                 {state === "REACHED" ? "Cap reached — planning paused" : state === "WARN" ? "Over 80 % of the cap" : "Within budget"}
                 <span className="font-normal text-muted">· {Math.round(pct * 100)} % of {usd(u.cap_usd ?? 0)}</span></p>

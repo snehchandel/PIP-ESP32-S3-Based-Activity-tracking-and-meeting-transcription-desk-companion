@@ -24,7 +24,7 @@ export function Meter({ level, label }: { level: number; label: string }) {
       <span className="w-28 shrink-0">{label}</span>
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-paper-2" role="meter" aria-label={`${label} level`}
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-        <div className={cn("h-full rounded-full transition-[width] duration-150", pct > 92 ? "bg-[#c0392b]" : "bg-sage")}
+        <div className={cn("h-full rounded-full transition-[width] duration-150", pct > 92 ? "bg-danger" : "bg-ok")}
           style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -45,11 +45,11 @@ export function RecordingStrip({ onOpen }: { onOpen: (id: string) => void }) {
     if (r) onOpen(r.meeting_id);
   };
   return (
-    <div role="region" aria-label="Recording now" className="mb-3 space-y-2 rounded-2xl border border-[#e7c2b8] bg-[#fbeee9] px-4 py-3">
+    <div role="region" aria-label="Recording now" className="mb-3 space-y-2 rounded-2xl border border-danger-line bg-danger-soft px-4 py-3">
       {pcRec.active && <>
         <div className="flex flex-wrap items-center gap-4">
-          <span className="flex items-center gap-2 text-sm font-semibold text-[#8a3b2e]">
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#c0392b]" aria-hidden />{pcRec.paused ? "Paused" : "Recording on this PC"}</span>
+          <span className="flex items-center gap-2 text-sm font-semibold text-danger">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden />{pcRec.paused ? "Paused" : "Recording on this PC"}</span>
           <span className="tabular text-2xl font-extrabold tracking-tight">{clock(pcRec.seconds ?? 0)}</span>
           <div className="min-w-56 flex-1 space-y-1">
             <Meter label="You (microphone)" level={pcRec.mic?.level ?? 0} />
@@ -62,7 +62,7 @@ export function RecordingStrip({ onOpen }: { onOpen: (id: string) => void }) {
               {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Square size={14} aria-hidden />} Stop</Button>
           </div>
         </div>
-        {pcRec.warning && <p role="alert" className="flex items-start gap-2 text-sm text-amber-ink">
+        {pcRec.warning && <p role="alert" className="flex items-start gap-2 text-sm text-accent-ink">
           <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden /> {pcRec.warning}</p>}
         {pcRec.mic?.bluetooth && <p className="flex items-start gap-2 text-xs text-muted"><Bluetooth size={14} aria-hidden />
           A Bluetooth headset's microphone records at phone-call quality. The PC's own microphone usually sounds better.</p>}
@@ -70,7 +70,7 @@ export function RecordingStrip({ onOpen }: { onOpen: (id: string) => void }) {
       {streams.map((s) => (
         <p key={s.meeting_id} className="flex items-center gap-2 text-sm">
           <Smartphone size={14} aria-hidden /> <b>{s.name}</b> is recording · <span className="tabular">{clock(s.seconds)}</span>
-          {s.paused && <Badge>paused</Badge>}{!s.connected && <Badge tone="amber">reconnecting</Badge>}
+          {s.paused && <Badge>paused</Badge>}{!s.connected && <Badge tone="accent">reconnecting</Badge>}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => onOpen(s.meeting_id)}>Open</Button></p>))}
     </div>
   );
@@ -112,7 +112,7 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
               hint="iPhone or Android on the same Wi-Fi. No app needed." />
           </div>
           {where === "pc" && (src && src.microphones.length === 0
-            ? <p className="text-sm text-[#8a3b2e]">Windows doesn't list any microphone. Plug one in, then <button className="underline" onClick={load}>look again</button>.</p>
+            ? <p className="text-sm text-danger">Windows doesn't list any microphone. Plug one in, then <button className="underline" onClick={load}>look again</button>.</p>
             : <div className="space-y-3">
               <div><Label htmlFor="nr-mic">Microphone</Label>
                 <div className="flex gap-2">
@@ -123,7 +123,7 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
                     {test === "busy" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Mic size={14} aria-hidden />} Test</Button>
                 </div>
                 {test && test !== "busy" && <div className="mt-2 space-y-1"><Meter label="Sound level" level={test.rms} />
-                  <p role="status" className={cn("text-xs", test.verdict === "good" ? "text-sage" : "text-[#8a3b2e]")}>
+                  <p role="status" className={cn("text-xs", test.verdict === "good" ? "text-ok" : "text-danger")}>
                     {test.verdict === "good" ? "Sounds good." : test.verdict === "quiet" ? "Quiet - move closer or turn it up in Windows › Sound." : "Nothing heard. Is it muted?"}</p></div>}
                 {chosen?.bluetooth && <p className="mt-1 text-xs text-muted">A Bluetooth headset's microphone records at phone-call quality.</p>}
               </div>
@@ -133,8 +133,8 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
                 <span><b>Also record what this PC plays</b> - the other people on a Teams, Zoom or Meet call.</span></label>
               <div><Label htmlFor="nr-title">What is it? <span className="normal-case text-muted">(optional)</span></Label>
                 <Input id="nr-title" value={title} placeholder="Named after your calendar if you leave it empty" onChange={(e) => setTitle(e.target.value)} /></div>
-              <Button variant="amber" size="lg" className="w-full" disabled={busy || !src} onClick={() => void start()}>
-                {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <span className="h-3 w-3 rounded-full bg-white" />} Start recording</Button>
+              <Button variant="accent" size="lg" className="w-full" disabled={busy || !src} onClick={() => void start()}>
+                {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <span className="h-3 w-3 rounded-full bg-surface" />} Start recording</Button>
             </div>)}
           {where === "pip" && <p className="text-sm">On PIP: <b>hold KEY</b>, choose <b>Meeting</b>, then <b>hold KEY again</b> to start. Hold KEY once more to stop.
             The recording appears in the list.</p>}

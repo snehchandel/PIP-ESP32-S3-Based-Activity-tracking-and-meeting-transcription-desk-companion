@@ -28,7 +28,7 @@ function Editor({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: 
         <div><Label htmlFor="tpl-desc">When to use it <span className="normal-case">(optional)</span></Label>
           <Input id="tpl-desc" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
         {secs.map((s, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-line bg-white/60 p-3">
+          <div key={i} className="space-y-2 rounded-xl border border-line bg-surface/60 p-3">
             <div className="flex gap-2">
               <Input aria-label={`Section ${i + 1} title`} value={s.title} placeholder="Section title, e.g. Votes" onChange={(e) => set(i, { title: e.target.value })} />
               <Select aria-label={`Section ${i + 1} layout`} value={s.format} className="w-32" onChange={(e) => set(i, { format: e.target.value as TemplateSection["format"] })}>
@@ -73,7 +73,7 @@ export function TemplatesCard() {
       <p className="mt-1 text-xs text-muted">You can switch any meeting to another format on its Summary tab. Action items, decisions and the calendar work the same in every format.</p>
       <ul className="mt-3 space-y-1.5">{list.map((t) => (
         <li key={t.id} className="flex items-start gap-2 text-sm">
-          <div className="min-w-0 flex-1"><span className="font-semibold">{t.name}</span> {t.builtin ? null : <Badge tone="sage">yours</Badge>}
+          <div className="min-w-0 flex-1"><span className="font-semibold">{t.name}</span> {t.builtin ? null : <Badge tone="ok">yours</Badge>}
             <span className="block text-xs text-muted">{t.description || t.sections.map((s) => s.title).join(" · ")}</span></div>
           {!t.builtin && <Button size="sm" variant="ghost" aria-label={`Delete ${t.name}`} onClick={async () => { await run(() => api.deleteTemplate(t.id)); load(); }}>
             <Trash2 size={13} aria-hidden /></Button>}

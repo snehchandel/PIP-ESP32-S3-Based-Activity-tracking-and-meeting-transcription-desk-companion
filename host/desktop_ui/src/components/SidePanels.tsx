@@ -1,5 +1,5 @@
-import { AlarmClock, ArrowUpRight, Bell, CalendarArrowDown, CalendarArrowUp, Check, CircleParking, GripVertical, ListTodo,
-  Loader2, X } from "lucide-react";
+import { ArrowUpRight, CalendarArrowDown, CalendarArrowUp, Check, CircleParking, GripVertical, Loader2, Users, X }
+  from "lucide-react";
 import { useState } from "react";
 import type { DragEvent } from "react";
 import { api } from "../api/client";
@@ -7,7 +7,7 @@ import { useLive } from "../api/live";
 import type { FullState } from "../api/types";
 import { cn, localTime, todayIso } from "../lib/utils";
 import { Button } from "./ui/button";
-import { Card, CardTitle, Empty } from "./ui/primitives";
+import { Badge, Card, CardTitle, Empty, KindDot } from "./ui/primitives";
 
 interface Row { id: string; title: string; when: string; kind: "task" | "reminder" | "alarm"; done: boolean }
 
@@ -31,8 +31,6 @@ function rowsFor(s: FullState, dayIso: string): Row[] {
 function todayIsoOf(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-
-const ICON = { task: ListTodo, reminder: Bell, alarm: AlarmClock };
 
 /* Drag and drop between Today, Tomorrow and Parked tangents (the row buttons do the same from the keyboard). */
 const MIME = "application/x-pip-item";
@@ -77,22 +75,23 @@ export function DayPanel({ title, offset }: { title: string; offset: number }) {
   const rows = rowsFor(state, day);
   const other = offset === 0 ? todayIso(1) : todayIso(0);
   return (
-    <Card aria-label={title} {...drop.props} className={cn(drop.over && "ring-2 ring-amber")}>
+    <Card aria-label={title} {...drop.props} className={cn(drop.over && "ring-2 ring-accent")}>
       <CardTitle aside={<span className="text-xs text-muted">{rows.length} item{rows.length === 1 ? "" : "s"}</span>}>
         {title}</CardTitle>
       {rows.length === 0 ? <Empty>{drop.over ? "Drop it here." : "Nothing here. That's okay."}</Empty> : (
-        <ul className="space-y-1.5">
+        <ul className="-mx-2.5 space-y-0.5">
           {rows.map((r) => {
-            const Icon = ICON[r.kind];
             return (
               <li key={r.id} draggable={!r.done} onDragStart={(e) => startDrag(e, { kind: r.kind, id: r.id, from: day })}
                 data-testid="agenda-row" title={r.done ? undefined : "Drag to Tomorrow, Today or Parked tangents"}
-                className={cn("group flex items-center gap-2.5 rounded-xl border border-line bg-white/60 px-3 py-2",
+                className={cn("group flex items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 hover:border-line hover:bg-paper-2/60",
                   !r.done && "cursor-grab active:cursor-grabbing")}>
-                {!r.done && <GripVertical size={14} aria-hidden className="-ml-1.5 shrink-0 text-line group-hover:text-muted" />}
-                <Icon size={16} className="text-muted" aria-label={r.kind} />
-                <span className={`flex-1 text-sm ${r.done ? "text-muted line-through" : ""}`}>{r.title}</span>
-                {r.when && <span className="tabular text-xs text-muted">{r.when}</span>}
+                <span className="tabular w-11 shrink-0 text-xs text-muted">{r.when || "—"}</span>
+                <KindDot kind={r.done ? "done" : r.kind} />
+                <span className="sr-only">{r.kind}</span>
+                <span className={cn("min-w-0 flex-1 text-sm [overflow-wrap:anywhere]", r.done && "text-muted line-through")}>{r.title}</span>
+                {state.active_task?.id === r.id && <Badge tone="accent">in focus</Badge>}
+                <span className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                 {r.kind === "reminder" && !r.done && (
                   <Button size="sm" variant="ghost" aria-label={`Mark ${r.title} done`}
                     onClick={() => run(() => api.patchReminder(r.id, { done: true }))}><Check size={14} aria-hidden /></Button>
@@ -111,12 +110,39 @@ export function DayPanel({ title, offset }: { title: string; offset: number }) {
                   <Button size="sm" variant="ghost" aria-label={`Park ${r.title}`} title="Park for later"
                     onClick={() => run(() => api.agendaPark(r.kind, r.id))}><CircleParking size={14} aria-hidden /></Button>
                 )}
+                </span>
               </li>
             );
           })}
         </ul>
       )}
     </Card>
+  );
+}
+
+/* "From meeting 'Weekly sync' (owner: Ana): <the action item>" (meetings/service.py) -> a small meeting tag; the
+   full item text only when it says more than the title. */
+const FROM_MEETING = /^From meeting '(.+?)'((?: \([^)]*\))*): ([\s\S]*)$/;
+
+function ParkedSource({ id, text, open, onToggle }: { id: string; text: string | null; open: boolean; onToggle: () => void }) {
+  if (!text) return null;
+  const m = FROM_MEETING.exec(text);
+  const body = m ? m[3] : text;
+  const long = body.length > 90;
+  return (
+    <>
+      {m && <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+        <span className="inline-flex items-center gap-1 rounded-full bg-event-soft px-2 py-0.5 font-semibold text-event">
+          <Users size={11} aria-hidden /> {m[1]}</span>
+        {m[2] && <span>{m[2].trim().replaceAll(") (", " · ").replace(/^\(|\)$/g, "")}</span>}</p>}
+      {(!m || open) && <p id={`src-${id}`} className={cn("mt-1 text-xs leading-snug text-muted [overflow-wrap:anywhere]",
+        !open && "line-clamp-2")}>“{body}”</p>}
+      {(m || long) && (
+        <button type="button" className="mt-0.5 text-xs font-semibold text-accent-ink hover:underline"
+          aria-expanded={open} aria-controls={`src-${id}`} onClick={onToggle}>
+          {open ? "Show less" : m ? "Show the full item" : "Show all"}</button>
+      )}
+    </>
   );
 }
 
@@ -135,7 +161,7 @@ export function ParkedPanel() {
     setBusy(null);
   };
   return (
-    <Card aria-label="Parked tangents" {...drop.props} className={cn(drop.over && "ring-2 ring-amber")}>
+    <Card aria-label="Parked tangents" {...drop.props} className={cn(drop.over && "ring-2 ring-accent")}>
       <CardTitle aside={<span className="text-xs text-muted">safe for later</span>}>Parked tangents</CardTitle>
       {state.parked.length === 0 ? <Empty>{drop.over ? "Drop it here - it waits safely."
         : "No tangents parked. Your lane is clear. Drag anything here to park it."}</Empty> : (
@@ -143,20 +169,13 @@ export function ParkedPanel() {
           {state.parked.map((p) => (
             <li key={p.id} draggable onDragStart={(e) => startDrag(e, { kind: "parked", id: p.id, from: "parked" })}
               title="Drag onto Today to start it" data-testid="parked-row"
-              className="group flex cursor-grab items-start gap-2 rounded-xl border border-line bg-white/60 px-3 py-2">
+              className="group flex cursor-grab items-start gap-2 rounded-xl border border-line bg-paper-2/40 px-3 py-2.5">
               <GripVertical size={14} aria-hidden className="-ml-1.5 mt-1 shrink-0 text-line group-hover:text-muted" />
+              <KindDot kind="parked" className="mt-1.5" />
               <div className="min-w-0 flex-1">
                 {/* The whole title wraps (meeting action items are long sentences); the source note folds open. */}
                 <p className="text-sm font-medium leading-snug [overflow-wrap:anywhere]">{p.title}</p>
-                {p.source_text && (
-                  <p className={cn("mt-0.5 text-xs leading-snug text-muted [overflow-wrap:anywhere]",
-                    open !== p.id && "line-clamp-2")}>“{p.source_text}”</p>
-                )}
-                {p.source_text && p.source_text.length > 90 && (
-                  <button type="button" className="mt-0.5 text-xs font-semibold text-amber-ink hover:underline"
-                    aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
-                    {open === p.id ? "Show less" : "Show all"}</button>
-                )}
+                <ParkedSource id={p.id} text={p.source_text} open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} />
               </div>
               {p.task_id ? (
                 <Button size="sm" disabled={busy !== null} onClick={() => void promote(p.id)}
