@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-/* Light (Zinc + Indigo) / dark (Zinc night), docs/BRAND.md §7. "system" follows Windows. index.html applies the
+/* Light / dark (Navy night), docs/BRAND.md §7. "system" follows Windows. index.html applies the
    saved choice before the first paint; watchSystemTheme() keeps <html data-theme> in step when Windows changes. */
 export type ThemePref = "system" | "light" | "dark";
 const KEY = "pip-theme";
@@ -26,9 +26,17 @@ export function watchSystemTheme(): void {
   media().addEventListener("change", () => applyTheme());
 }
 
-/** The saved appearance and a setter that stores and applies it. */
+const EVENT = "pip:theme";
+
+/** The saved appearance and a setter that stores and applies it. Every user (Settings, the tools rail) stays in
+    step through a window event. */
 export function useTheme(): [ThemePref, (p: ThemePref) => void] {
   const [pref, setPref] = useState<ThemePref>(readThemePref);
+  useEffect(() => {
+    const sync = () => setPref(readThemePref());
+    window.addEventListener(EVENT, sync);
+    return () => window.removeEventListener(EVENT, sync);
+  }, []);
   const set = (p: ThemePref) => {
     try {
       if (p === "system") localStorage.removeItem(KEY);
@@ -36,6 +44,7 @@ export function useTheme(): [ThemePref, (p: ThemePref) => void] {
     } catch { /* storage blocked: still applies until the app restarts */ }
     applyTheme(p);
     setPref(p);
+    window.dispatchEvent(new Event(EVENT));
   };
   return [pref, set];
 }

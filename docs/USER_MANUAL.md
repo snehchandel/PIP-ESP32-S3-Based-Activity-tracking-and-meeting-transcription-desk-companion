@@ -115,10 +115,12 @@ host**.
 ## 5. The Companion app
 - **Today:** the overview. At the top the next alarm and the weather and a slim quick-capture bar; then **Now
   focusing** — the step in progress with a ring of the time left, a bar per step, **Done** and **Pause** (or
-  Start/Resume), **Open Focus** (after a step: *Start next step* / *Break*; on a break: *I'm back*); then today (time,
-  a mark for the kind, the title; hover a row for ▶ *Start focus*, move to tomorrow or park; done items are ticked),
+  Start/Resume), **Open Focus** (after a step: *Start next step* / *Break*; on a break: *I'm back*); then today as
+  coloured cards (green = task, pink = reminder, yellow = alarm, grey = done; hover a card for ▶ *Start focus*, move
+  to tomorrow or park),
   parked tangents and tomorrow. Parked items from a meeting show the meeting's name; hover one for **Move to today**.
-  The step list and the step tools are on **Focus**. The link status (**Linked**) sits under the menu on the left. **Drag** any task,
+  The step list and the step tools are on **Focus**. The link status (**Linked**) sits under the menu in the dark-blue sidebar; the narrow **Tools** strip next to it
+  holds **PIP device**, **Settings** and the light/dark switch. **Drag** any task,
   reminder or one-time alarm between **Today** and **Tomorrow**, or onto **Parked tangents**; drag a parked item onto
   Today to start it (the row buttons do the same without a mouse). Moving the task in progress sets it down with its
   time left. **Park for later** on the
@@ -186,7 +188,8 @@ host**.
   screen and in the app, plays a confirm chime and says it out loud.
 - **Device:** a live copy of PIP's screen and battery/health info.
 - **Settings:** Kimi API key (see below), speech status, voice picker and "Play on PIP" voice test.
-  **Settings → General → Appearance:** Light, Dark or *Like Windows* (the default).
+  **Settings → General → Appearance:** Light, Dark or *Like Windows* (the default); the moon/sun tile under
+  **Tools** switches between light and dark in one click.
 - Keyboard: **Space** start/pause · **N** brain dump · **S** cut in half · **1–8** switch views.
 
 ## 5a. Recording meetings — with PIP, this PC or your phone
@@ -503,8 +506,8 @@ Terminal commands below are for **PowerShell**, run from the PIP folder (where y
 - After updating PIP's software, restart once so the new version is used.
 
 ### Check that it runs
-- Open **http://127.0.0.1:18421** — the Companion app should load. The pill top-right says **Linked · PIP device** when PIP is
-  connected (over USB or Wi-Fi).
+- Open **http://127.0.0.1:18421** — the Companion app should load. Under the menu in the sidebar it says **Linked · PIP device** when PIP
+  is connected (over USB or Wi-Fi).
 - PIP's bottom bar shows the link symbol instead of **OFFLINE**.
 - **Settings** shows Speech-to-text **Ready** and the Kimi key **active**.
 - Logs: `data\logs\pip.log` (everything) and `data\logs\errors.log` (only problems).

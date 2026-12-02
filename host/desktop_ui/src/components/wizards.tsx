@@ -36,7 +36,7 @@ function Tabs({ tabs, value, onChange }: { tabs: [string, string][]; value: stri
   return (
     <div role="tablist" className="mb-3 inline-flex rounded-full border border-line bg-surface/70 p-0.5">
       {tabs.map(([k, label]) => <button key={k} role="tab" type="button" aria-selected={value === k} onClick={() => onChange(k)}
-        className={cn("rounded-full px-3 py-1 text-sm font-semibold", value === k ? "bg-ink text-paper" : "text-ink-2")}>{label}</button>)}
+        className={cn("rounded-full px-3 py-1 text-sm font-semibold", value === k ? "bg-accent-soft text-accent-ink" : "text-ink-2")}>{label}</button>)}
     </div>
   );
 }

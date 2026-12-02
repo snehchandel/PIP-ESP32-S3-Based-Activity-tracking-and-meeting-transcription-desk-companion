@@ -59,7 +59,7 @@ export function ActionItems({ m, onSeek, reload }: { m: MeetingDetail; onSeek: (
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted">Action items</span>
+        <span className="text-xs font-semibold text-muted">Action items</span>
         <button className="text-xs font-semibold text-muted underline" onClick={() =>
           setPicked(new Set(items.map((a, i) => (open(a) && a.mine ? i : -1)).filter((i) => i >= 0)))}>Select mine</button>
         <button className="text-xs font-semibold text-muted underline" onClick={() =>

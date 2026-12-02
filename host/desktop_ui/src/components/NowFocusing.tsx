@@ -6,11 +6,11 @@ import { fmtMs, useLive, usePip } from "../api/live";
 import { Button } from "./ui/button";
 import { Card, Dial, StepBars } from "./ui/primitives";
 
-/* Today's focal point (docs/BRAND.md §6): the step in focus, raised above the rest. Left column: eyebrow, step,
+/* Today's focal point (docs/BRAND.md §6): the step in focus, raised above the rest. Left column: step label, step,
    step bars, actions and metadata pills; right: the timer ring. The Focus page owns the step list and the tools. */
 
 function Pill({ children }: { children: ReactNode }) {
-  return <span className="max-w-56 truncate rounded-full bg-paper-2 px-2.5 py-0.5 text-[11px] text-ink-2">{children}</span>;
+  return <span className="max-w-56 truncate rounded-full bg-paper-2 px-2.5 py-0.5 text-xs font-medium text-ink-2">{children}</span>;
 }
 
 export function NowFocusing() {
@@ -28,8 +28,8 @@ export function NowFocusing() {
       <Card aria-label="Now focusing" className="p-6 shadow-raised">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
           <div className="min-w-0">
-            <p className="eyebrow">Now</p>
-            <p className="mt-0.5 text-lg font-semibold">Nothing in focus yet</p>
+            <p className="meta">Now focusing</p>
+            <p className="mt-0.5 text-lg font-bold">Nothing in focus yet</p>
             <p className="mt-1 text-sm text-muted">Dump a thought above{pip.known ? " or hold KEY on PIP" : ""}, then pick one
               thing from Today or Parked.</p>
             <div className="mt-4">{openFocus}</div>
@@ -47,7 +47,7 @@ export function NowFocusing() {
   const done = state.ui_state === "STEP_DONE";
   const onBreak = state.ui_state === "BREAK";
   const n = task.steps.length;
-  const eyebrow = onBreak ? "On a break" : done ? "Step done" : step ? `Now · step ${idx + 1} of ${n}` : "All steps done";
+  const label = onBreak ? "On a break" : done ? "Step done" : step ? `Now focusing · step ${idx + 1} of ${n}` : "All steps done";
   const line = done ? (step ? `Up next: ${step.title}` : `Done: ${state.done_title}`)
     : onBreak ? "Stretch or grab some water." : step?.title ?? "All steps complete.";
   const time = onBreak ? state.break_remaining_ms : t.remaining_ms;
@@ -58,8 +58,8 @@ export function NowFocusing() {
     <Card aria-label="Now focusing" className="p-6 shadow-raised">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
         <div className="min-w-0">
-          <p className="eyebrow">{eyebrow}</p>
-          <p className="mt-0.5 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{line}</p>
+          <p className="meta">{label}</p>
+          <p className="mt-0.5 text-lg font-bold leading-snug [overflow-wrap:anywhere]">{line}</p>
           {/* the step bars stay in this column and end before the ring */}
           {step && n > 1 && <div className="mt-3"><StepBars total={n} current={idx} /></div>}
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -101,7 +101,7 @@ export function NowFocusing() {
         ) : (
           <div className="flex h-[104px] w-[104px] shrink-0 flex-col items-center justify-center rounded-full border-2 border-ok-line text-ok">
             <span className="tabular font-mono text-2xl font-semibold">{doneCount}/{n}</span>
-            <span className="eyebrow !text-[10px] !text-ok">steps done</span>
+            <span className="meta !text-[11px] !text-ok">steps done</span>
           </div>
         )}
       </div>

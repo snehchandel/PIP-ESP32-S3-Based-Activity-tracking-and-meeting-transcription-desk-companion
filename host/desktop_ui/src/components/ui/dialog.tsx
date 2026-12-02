@@ -10,7 +10,7 @@ export function Dialog({ open, onOpenChange, title, description, children }: {
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-40 bg-ink/25 backdrop-blur-[2px]" />
         <D.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,520px)] -translate-x-1/2 -translate-y-1/2 rounded-3xl
-          border border-line bg-paper p-6 shadow-2xl focus:outline-none">
+          bg-surface p-6 shadow-2xl focus:outline-none">
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
               <D.Title className="text-lg font-extrabold tracking-tight">{title}</D.Title>

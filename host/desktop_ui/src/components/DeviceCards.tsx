@@ -189,7 +189,7 @@ export function FirmwareCard() {
           const a = f!.available[k]!;
           const newer = a.version !== cur;
           return (
-            <li key={k} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2 text-sm">
+            <li key={k} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper-2 px-3 py-2 text-sm">
               <span className="font-semibold">v{a.version}</span>
               <span className="text-xs text-muted">{k === "build" ? "latest build on this PC" : "uploaded file"} · {a.date} {a.time} · {Math.round((a.size ?? 0) / 1024)} KB</span>
               {!newer && <Badge tone="ok">installed</Badge>}
@@ -202,7 +202,7 @@ export function FirmwareCard() {
       </ul>
       {f && f.status.state !== "IDLE" && (
         <div className="mb-3" role="status">
-          <div className="h-2.5 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ink-2" style={{ width: `${f.status.progress}%` }} /></div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-accent" style={{ width: `${f.status.progress}%` }} /></div>
           <p className="mt-1 flex items-center gap-1 text-xs">{f.status.state === "DONE" && <CheckCircle2 size={13} className="text-ok" aria-hidden />}
             {f.status.message}</p>
         </div>

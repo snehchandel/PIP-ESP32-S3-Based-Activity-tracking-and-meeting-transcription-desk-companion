@@ -30,7 +30,7 @@ export function AskPanel({ chat, busy, onAsk, onNew, onClose, onOpen }: {
     setQ("");
   };
   return (
-    <section aria-label="Ask your meetings" className="flex h-[calc(100vh-40px)] min-h-[420px] flex-col rounded-2xl border border-line bg-surface/80">
+    <section aria-label="Ask your meetings" className="flex h-[calc(100vh-40px)] min-h-[420px] flex-col rounded-2xl bg-surface shadow-card">
       <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <Button size="sm" variant="ghost" onClick={onClose} title={one ? "Back to the meeting" : "Back to the meetings"}>
           <ArrowLeft size={14} aria-hidden /> Back</Button>
@@ -47,7 +47,7 @@ export function AskPanel({ chat, busy, onAsk, onNew, onClose, onOpen }: {
         {chat.turns.map((t, i) => (
           <div key={i} className="space-y-2">
             <div className="flex justify-end">
-              <p className="max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-sm text-paper">{t.q}</p>
+              <p className="max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-sm text-ink">{t.q}</p>
             </div>
             {t.a ? (
               <div className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3 text-sm">

@@ -47,7 +47,7 @@ function MeetingItemEditor({ item, date, onDone }: { item: CalItem; date: string
     <section aria-label={`Decide ${item.title}`} className="rounded-2xl border border-dashed border-event bg-surface p-4
       max-xl:fixed max-xl:inset-x-4 max-xl:bottom-4 max-xl:z-40 max-xl:mx-auto max-xl:max-w-lg max-xl:shadow-xl">
       <div className="mb-1 flex items-center gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">From a meeting</p>
+        <p className="text-xs font-semibold text-muted">From a meeting</p>
         {item.mine ? <Badge tone="ok">yours</Badge> : item.owner ? <Badge>{item.owner}</Badge> : <Badge>no owner</Badge>}
         <Button size="icon" variant="ghost" className="ml-auto -mr-2 -mt-1 h-7 w-7" aria-label="Close" onClick={onDone}>
           <X size={15} aria-hidden /></Button>
@@ -97,7 +97,7 @@ function ItemEditor({ item, date, onDone }: { item: CalItem; date: string; onDon
     <section aria-label={`Edit ${item.title}`} className="rounded-2xl border border-ink bg-surface p-4 shadow-[0_1px_0_#0000000a]
       max-xl:fixed max-xl:inset-x-4 max-xl:bottom-4 max-xl:z-40 max-xl:mx-auto max-xl:max-w-lg max-xl:shadow-xl">
       <div className="mb-1 flex items-center gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Editing</p>
+        <p className="text-xs font-semibold text-muted">Editing</p>
         <Badge>{KIND[item.kind]}</Badge>
         <Button size="icon" variant="ghost" className="ml-auto -mr-2 -mt-1 h-7 w-7" aria-label="Close editor" title="Close (Esc)"
           onClick={onDone}><X size={15} aria-hidden /></Button>
@@ -240,7 +240,7 @@ export default function CalendarView() {
               {(sel?.items ?? []).map((i) => (
                 <li key={i.id}>
                   <button onClick={() => setPicked({ item: i, date: selected })}
-                    className={cn("flex w-full items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2 text-left text-sm hover:bg-surface",
+                    className={cn("flex w-full items-center gap-2 rounded-xl bg-paper-2 px-3 py-2 text-left text-sm hover:bg-surface",
                       picked?.item.id === i.id && "border-ink")}>
                     <span className="tabular w-11 shrink-0 text-xs font-semibold text-muted">{i.hhmm || "any"}</span>
                     <span className={cn("flex-1 truncate", i.done && "text-muted line-through")}>{i.title}</span>
@@ -250,7 +250,7 @@ export default function CalendarView() {
               {(sel?.items.length ?? 0) === 0 && <li className="text-sm text-muted">Free day.</li>}
             </ul>
             <form className="space-y-2 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); void add(); }} aria-label="Add to this day">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Add on this day</p>
+              <p className="text-xs font-semibold text-muted">Add on this day</p>
               <div className="flex gap-2">
                 <Select aria-label="Item type" value={kind} onChange={(e) => setKind(e.target.value as "task" | "reminder")} className="w-32">
                   <option value="task">Task</option><option value="reminder">Reminder</option></Select>

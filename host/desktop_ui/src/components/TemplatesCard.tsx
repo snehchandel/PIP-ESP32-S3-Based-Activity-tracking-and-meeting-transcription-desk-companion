@@ -28,7 +28,7 @@ function Editor({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: 
         <div><Label htmlFor="tpl-desc">When to use it <span className="normal-case">(optional)</span></Label>
           <Input id="tpl-desc" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
         {secs.map((s, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-line bg-surface/60 p-3">
+          <div key={i} className="space-y-2 rounded-xl bg-paper-2 p-3">
             <div className="flex gap-2">
               <Input aria-label={`Section ${i + 1} title`} value={s.title} placeholder="Section title, e.g. Votes" onChange={(e) => set(i, { title: e.target.value })} />
               <Select aria-label={`Section ${i + 1} layout`} value={s.format} className="w-32" onChange={(e) => set(i, { format: e.target.value as TemplateSection["format"] })}>

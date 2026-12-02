@@ -45,10 +45,10 @@ export function Wizard({ open, onOpenChange, title, steps, step, onStep, onFinis
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-40 bg-ink/25 backdrop-blur-[2px]" />
         <D.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] w-[min(94vw,600px)] -translate-x-1/2 -translate-y-1/2 flex-col
-          rounded-3xl border border-line bg-paper p-6 shadow-2xl focus:outline-none">
+          rounded-3xl bg-surface p-6 shadow-2xl focus:outline-none">
           <div className="mb-3 flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</p>
+              <p className="text-xs font-semibold text-muted">{title}</p>
               <D.Title className="text-xl font-extrabold tracking-tight">{s.title}</D.Title>
               {s.why ? <D.Description className="mt-1 text-sm text-muted">{s.why}</D.Description>
                 : <D.Description className="sr-only">{s.title}</D.Description>}
@@ -59,7 +59,7 @@ export function Wizard({ open, onOpenChange, title, steps, step, onStep, onFinis
             {steps.map((st, k) => (
               <li key={k} title={st.title} aria-current={k === i ? "step" : undefined}
                 className={cn("flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
-                  k < i ? "bg-ok text-paper" : k === i ? "bg-ink text-paper" : "bg-paper-2 text-muted")}>
+                  k < i ? "bg-ok text-paper" : k === i ? "bg-accent text-on-accent" : "bg-paper-2 text-muted")}>
                 {k < i ? <Check size={12} aria-hidden /> : k + 1}</li>))}
           </ol>
           <div className="min-h-40 flex-1 overflow-y-auto pr-1 text-sm">{s.body}</div>

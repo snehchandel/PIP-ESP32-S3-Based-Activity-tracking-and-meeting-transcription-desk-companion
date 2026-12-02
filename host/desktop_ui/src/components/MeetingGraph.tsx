@@ -363,7 +363,7 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
         </div>
       )}
 
-      <div className="absolute bottom-3 right-3 flex flex-col overflow-hidden rounded-xl border border-line bg-surface/90 shadow-sm">
+      <div className="absolute bottom-3 right-3 flex flex-col overflow-hidden rounded-xl bg-surface shadow-card">
         <button type="button" className="grid h-9 w-9 place-items-center text-ink-2 hover:bg-paper-2" onClick={() => zoom(1.3)}
           aria-label="Zoom in" title="Zoom in (+)"><ZoomIn size={16} aria-hidden /></button>
         <button type="button" className="grid h-9 w-9 place-items-center border-y border-line text-ink-2 hover:bg-paper-2" onClick={() => zoom(1 / 1.3)}
@@ -404,7 +404,7 @@ function useMeeting(mid: string | null) {
 
 function KindChip({ kind }: { kind: GraphNodeKind }) {
   const Icon = { meeting: FileText, summary: Sparkles, person: User, topic: Tag }[kind];
-  return <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ color: kind === "summary" ? "var(--color-accent-ink)" : KINDS[kind].color }}>
+  return <span className="inline-flex items-center gap-1.5 text-[11px] font-bold" style={{ color: kind === "summary" ? "var(--color-accent-ink)" : KINDS[kind].color }}>
     <Icon size={12} aria-hidden />{KINDS[kind].name}</span>;
 }
 
@@ -512,7 +512,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
             {items.length > 0 && <section><Label>Action items</Label>
               <ul className="space-y-1.5">{items.map((a, i) => {
                 const closed = a.done || (a.status && a.status !== "new");
-                return <li key={i} className={cn("rounded-lg border border-line bg-surface/60 px-2.5 py-1.5", closed && "text-muted")}>
+                return <li key={i} className={cn("rounded-lg bg-paper-2 px-2.5 py-1.5", closed && "text-muted")}>
                   <p className={cn(a.done && "line-through")}>{a.task}</p>
                   <p className="text-[11px] text-muted">{[a.owner, a.due_date ?? a.due, a.status && a.status !== "new" ? a.status : a.done ? "done" : null]
                     .filter(Boolean).join(" · ") || "open"}</p></li>;
@@ -556,7 +556,7 @@ function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
             {meetings.map((m) => {
               const sum = graph.byId.get(`summary:${m.meeting_id}`);
               return (
-                <li key={m.id} className="rounded-xl border border-line bg-surface/60">
+                <li key={m.id} className="rounded-xl bg-paper-2">
                   <button type="button" onClick={() => onPick(m.id)} className="w-full rounded-t-xl px-3 py-2 text-left hover:bg-surface">
                     <span className="block truncate text-sm font-semibold">{m.label}</span>
                     <span className="text-xs text-muted">{describe(m)}</span>

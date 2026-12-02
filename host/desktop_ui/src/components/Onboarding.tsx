@@ -23,7 +23,7 @@ function Shell({ step, total, title, why, children, onBack, onNext, nextLabel = 
   return (
     <div className="flex min-h-[460px] flex-col">
       <div className="mb-6 flex gap-1" aria-label={`Step ${step} of ${total}`}>
-        {Array.from({ length: total }, (_, i) => <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < step ? "bg-ink" : "bg-paper-2")} />)}
+        {Array.from({ length: total }, (_, i) => <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < step ? "bg-accent" : "bg-paper-2")} />)}
       </div>
       <h2 className="text-2xl font-bold tracking-[-0.02em]">{title}</h2>
       <p className="mt-1 text-sm text-muted">{why}</p>
@@ -77,7 +77,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-paper/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Set up PIP">
-      <div className="mx-auto my-10 w-[min(94vw,640px)] rounded-[28px] border border-line bg-paper p-8 shadow-2xl">
+      <div className="mx-auto my-10 w-[min(94vw,640px)] rounded-2xl bg-surface p-8 shadow-2xl">
         {id === "welcome" && (
           <Shell {...common} title="Welcome to PIP" why="Your desk companion: one step at a time for focus, and a memory for your meetings."
             onNext={next} nextLabel="Let's set it up" skip={() => void finish()}>
@@ -100,7 +100,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                   className={cn("flex items-start gap-3 rounded-2xl border px-4 py-3 text-left", with_.includes(k) ? "border-ink bg-surface" : "border-line bg-surface/50 hover:bg-surface")}>
                   <Icon size={20} className="mt-0.5 shrink-0" aria-hidden />
                   <span className="flex-1"><span className="block font-semibold">{label}</span><span className="text-sm text-muted">{hint}</span></span>
-                  <span className={cn("mt-1 flex h-5 w-5 items-center justify-center rounded-md border", with_.includes(k) ? "border-ink bg-ink text-paper" : "border-line")}>
+                  <span className={cn("mt-1 flex h-5 w-5 items-center justify-center rounded-md border", with_.includes(k) ? "border-accent bg-accent text-on-accent" : "border-line")}>
                     {with_.includes(k) && <Check size={14} />}</span>
                 </button>))}
             </div>

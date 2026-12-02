@@ -182,7 +182,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
 
   const cols = `64px repeat(${days.length}, minmax(${days.length > 1 ? 104 : 0}px, 1fr))`;
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+    <div className="overflow-x-auto rounded-xl bg-surface shadow-card">
       <div className="min-w-fit">
         <div className="grid border-b border-line" style={{ gridTemplateColumns: cols }}>
           <div />
@@ -191,7 +191,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
             const today = d.date === todayIso();
             return (
               <div key={d.date} className={cn("border-l border-line px-2 py-1.5", today && "bg-accent-soft/50")}>
-                <p className={cn("text-[11px] font-semibold uppercase tracking-wide text-muted", today && "text-accent-ink")}>
+                <p className={cn("text-[11px] font-semibold text-muted", today && "text-accent-ink")}>
                   {dt.toLocaleDateString([], { weekday: "short" })}</p>
                 <p className={cn("text-xl font-bold leading-tight", today && "text-accent-ink")}>{dt.getDate()}</p>
               </div>
@@ -199,7 +199,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
           })}
         </div>
         <div className="grid border-b border-line bg-paper-2/50" style={{ gridTemplateColumns: cols }}>
-          <div className="px-1.5 py-2 text-right text-[10px] font-semibold uppercase leading-tight text-muted">All day /<br />anytime</div>
+          <div className="px-1.5 py-2 text-right text-[10px] font-semibold leading-tight text-muted">All day /<br />anytime</div>
           {days.map((d) => <AllDay key={d.date} day={d} selectedId={selectedId} onSelect={onSelect} />)}
         </div>
         <div ref={scroller} className="relative max-h-[max(360px,calc(100vh-19rem))] overflow-y-auto">

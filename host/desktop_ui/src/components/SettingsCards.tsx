@@ -196,7 +196,7 @@ export function GpuSpeechCard() {
         download from PyPI, about 2 GB on disk.</p>
       {busy && (
         <div className="mb-3" role="status">
-          <div className="h-2 overflow-hidden rounded bg-line"><div className="h-2 bg-ink" style={{ width: `${pct}%` }} /></div>
+          <div className="h-2 overflow-hidden rounded bg-line"><div className="h-2 bg-accent" style={{ width: `${pct}%` }} /></div>
           <p className="mt-1 text-xs text-muted">{g.state === "unpacking" ? "Unpacking…" : `Downloading… ${g.done_mb} of ${g.total_mb} MB`}</p>
         </div>
       )}
@@ -271,7 +271,7 @@ export function MeetingAiCard() {
           const r = await run(() => api.cleanTranscripts());
           if (r) setNote(`Cleaned ${r.lines_changed} line(s), removed ${r.lines_removed} filler-only line(s). Originals are kept.`); }}>
           Clean up existing transcripts</Button>}</div>
-      <div className="mt-3 rounded-xl border border-line bg-paper-2 p-3 text-sm">
+      <div className="mt-3 rounded-xl bg-paper-2 p-3 text-sm">
         <p className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">Local AI</span>
           <Badge tone={ai.model_ready ? "ok" : "neutral"}>{ai.model_ready ? "Ready" : ai.running ? "Model missing" : "Not running"}</Badge>

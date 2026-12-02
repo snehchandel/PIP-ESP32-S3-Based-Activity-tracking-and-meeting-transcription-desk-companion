@@ -46,7 +46,7 @@ function nextAlarm(alarms: Alarm[], now = new Date()): { when: string; title: st
 
 function Fact({ icon, children, label }: { icon: ReactNode; children: ReactNode; label: string }) {
   return (
-    <span aria-label={label} className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-3 py-1
+    <span aria-label={label} className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-3 py-1.5
       text-xs font-semibold text-ink-2">{icon}{children}</span>
   );
 }
@@ -61,10 +61,10 @@ export default function TodayView() {
     <>
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">
+          <p className="meta">
             {new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</p>
-          <h1 className="mt-0.5 text-2xl font-bold tracking-[-0.02em]">{greeting}</h1>
-                  </div>
+          <h1 className="mt-0.5 text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{greeting}</h1>
+        </div>
         <div className="flex flex-wrap gap-2">
           {alarm && <Fact label="Next alarm" icon={<AlarmClock size={13} aria-hidden className="text-accent-ink" />}>
             <span className="tabular">{alarm.when}</span><span className="max-w-40 truncate font-normal text-muted">{alarm.title}</span></Fact>}

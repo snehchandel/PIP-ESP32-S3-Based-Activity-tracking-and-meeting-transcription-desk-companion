@@ -1,73 +1,120 @@
 @import "tailwindcss";
+@import "@fontsource-variable/figtree";
 
-/* PIP brand (docs/BRAND.md, ADR-048): cool, calm productivity. Colours are named by their job; light = Zinc + Indigo,
-   dark = Zinc night (same token names below, so components never check the theme). */
+/* PIP brand (docs/BRAND.md, ADR-049): a navy sidebar, a clear blue accent and soft pastel cards by kind on a cool,
+   near-white canvas. Colours are named by their job; dark = Navy night with the same token names (below), so
+   components never check the theme. */
 @theme {
-  --color-paper: #fafafa;
-  --color-paper-2: #f4f4f5;
+  --color-paper: #f5f7fb;
+  --color-paper-2: #eef1f7;
   --color-surface: #ffffff;
-  --color-ink: #18181b;
-  --color-ink-2: #52525b;
-  --color-ink-3: #3f3f46;
-  --color-muted: #71717a;
-  --color-done: #a1a1aa;
-  --color-line: #e4e4e7;
-  --color-line-strong: #d4d4d8;
-  --color-accent: #4f46e5;
-  --color-accent-hover: #4338ca;
+  --color-ink: #1b2240;
+  --color-ink-2: #3f4766;
+  --color-ink-3: #2c3452;
+  --color-muted: #596282;
+  --color-done: #626b8a;
+  --color-line: #e3e7f0;
+  --color-line-strong: #cdd3e1;
+  --color-accent: #2468e8;
+  --color-accent-hover: #1a55c9;
   --color-on-accent: #ffffff;
-  --color-accent-soft: #eef2ff;
-  --color-accent-line: #c7d2fe;
-  --color-accent-ink: #4338ca;
-  --color-ok: #16a34a;
-  --color-ok-soft: #f0fdf4;
-  --color-ok-line: #bbf7d0;
-  --color-danger: #b91c1c;
-  --color-danger-soft: #fef2f2;
-  --color-danger-line: #fecaca;
-  --color-event: #0369a1;
-  --color-event-soft: #f0f9ff;
-  --color-event-line: #bae6fd;
-  --color-highlight: #fef08a;
-  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --color-accent-soft: #e7f0ff;
+  --color-accent-line: #bcd3fb;
+  --color-accent-ink: #1a55c9;
+  --color-ok: #167a3e;
+  --color-ok-soft: #e6f7ee;
+  --color-ok-line: #b5e5c8;
+  --color-danger: #c22a2a;
+  --color-danger-soft: #fdecec;
+  --color-danger-line: #f6c4c4;
+  --color-event: #1c6cab;
+  --color-event-soft: #e3f1fc;
+  --color-event-line: #b9dbf5;
+  --color-highlight: #fff1a8;
+  /* the coloured sidebar */
+  --color-side: #1c2554;
+  --color-side-hover: #273169;
+  --color-side-active: #34428c;
+  --color-side-ink: #ffffff;
+  --color-side-ink-2: #cdd3ec;
+  --color-side-muted: #a2abd4;
+  --color-side-line: #2e3870;
+  --color-side-ok: #4ade80;
+  --color-side-danger: #f87171;
+  /* pastel cards by kind: fill / title text / secondary text (all text >= 4.5:1 on its fill) */
+  --color-tint-task: #c8efd9;
+  --color-tint-task-ink: #15402b;
+  --color-tint-task-sub: #29603f;
+  --color-tint-event: #cfe6fb;
+  --color-tint-event-ink: #12355a;
+  --color-tint-event-sub: #285781;
+  --color-tint-reminder: #f5d2eb;
+  --color-tint-reminder-ink: #4a183c;
+  --color-tint-reminder-sub: #7f2f6b;
+  --color-tint-alarm: #fbe6b8;
+  --color-tint-alarm-ink: #4a3304;
+  --color-tint-alarm-sub: #76520c;
+  --font-sans: "Figtree Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
-  /* Corners (BRAND.md §4): cards 14 px, controls 8 px, badges full pill. rounded-xl/2xl are remapped so every
-     existing row, input and panel follows the brand without touching each class. */
-  --radius-card: 14px;
+  /* Corners (BRAND.md §4): cards 12 px, rows and inputs 8 px, buttons and tags full pills. rounded-xl/2xl are
+     remapped so every existing row, input and panel follows the brand without touching each class. */
+  --radius-card: 12px;
   --radius-xl: 8px;
-  --radius-2xl: 14px;
-  --shadow-raised: 0 4px 12px rgb(24 24 27 / 0.05);
+  --radius-2xl: 12px;
+  /* Depth instead of outlines: cards float on a soft navy shadow; the focus card a little higher. */
+  --shadow-card: 0 1px 2px rgb(27 34 64 / 0.04), 0 4px 16px rgb(27 34 64 / 0.05);
+  --shadow-raised: 0 2px 4px rgb(27 34 64 / 0.05), 0 12px 32px rgb(27 34 64 / 0.10);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #09090b;
-  --color-paper-2: #121214;
-  --color-surface: #18181b;
-  --color-ink: #fafafa;
-  --color-ink-2: #d4d4d8;
-  --color-ink-3: #e4e4e7;
-  --color-muted: #a1a1aa;
-  --color-done: #71717a;
-  --color-line: #27272a;
-  --color-line-strong: #3f3f46;
-  --color-accent: #818cf8;
-  --color-accent-hover: #a5b4fc;
-  --color-on-accent: #09090b;
-  --color-accent-soft: #1e1b4b;
-  --color-accent-line: #3730a3;
-  --color-accent-ink: #a5b4fc;
+  --color-paper: #0b1020;
+  --color-paper-2: #1a2340;
+  --color-surface: #131b30;
+  --color-ink: #eef1fa;
+  --color-ink-2: #c3c9de;
+  --color-ink-3: #dde2f0;
+  --color-muted: #98a1bd;
+  --color-done: #8d96b2;
+  --color-line: #222b45;
+  --color-line-strong: #323d5e;
+  --color-accent: #5b9cff;
+  --color-accent-hover: #7db0ff;
+  --color-on-accent: #0b1020;
+  --color-accent-soft: #15264a;
+  --color-accent-line: #24427a;
+  --color-accent-ink: #8ab8ff;
   --color-ok: #4ade80;
-  --color-ok-soft: #052e16;
-  --color-ok-line: #166534;
+  --color-ok-soft: #0d2a1c;
+  --color-ok-line: #1c5236;
   --color-danger: #f87171;
-  --color-danger-soft: #450a0a;
-  --color-danger-line: #7f1d1d;
-  --color-event: #38bdf8;
-  --color-event-soft: #082f49;
-  --color-event-line: #075985;
-  --color-highlight: #713f12;
-  --shadow-raised: 0 4px 12px rgb(0 0 0 / 0.35);
+  --color-danger-soft: #3a1316;
+  --color-danger-line: #6b2228;
+  --color-event: #5cb8f5;
+  --color-event-soft: #0e2740;
+  --color-event-line: #1b4a6e;
+  --color-highlight: #6b4f0c;
+  --color-side: #141c3f;
+  --color-side-hover: #1e2852;
+  --color-side-active: #2c3a75;
+  --color-side-ink: #ffffff;
+  --color-side-ink-2: #c3c9e6;
+  --color-side-muted: #97a1cc;
+  --color-side-line: #222b55;
+  --color-tint-task: #143b29;
+  --color-tint-task-ink: #cdf3dd;
+  --color-tint-task-sub: #93d6b0;
+  --color-tint-event: #13304f;
+  --color-tint-event-ink: #d5e9fb;
+  --color-tint-event-sub: #9cc7ef;
+  --color-tint-reminder: #3d1836;
+  --color-tint-reminder-ink: #f7d5ed;
+  --color-tint-reminder-sub: #e2a0cf;
+  --color-tint-alarm: #3a2a08;
+  --color-tint-alarm-ink: #fbe8bf;
+  --color-tint-alarm-sub: #e5c27a;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.30), 0 4px 16px rgb(0 0 0 / 0.20);
+  --shadow-raised: 0 2px 4px rgb(0 0 0 / 0.35), 0 12px 32px rgb(0 0 0 / 0.40);
 }
 
 :root {
@@ -104,12 +151,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Section eyebrows ("NOW · STEP 2 OF 5", "TODAY · 3"): 11 px, semibold, uppercase, 0.06em. */
-.eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+/* Small secondary labels ("Step 2 of 5", the date over the greeting): sentence case, never tracked-out capitals
+   (BRAND.md §2). */
+.meta {
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--color-muted);
 }
 

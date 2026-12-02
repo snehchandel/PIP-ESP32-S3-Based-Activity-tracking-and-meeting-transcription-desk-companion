@@ -50,7 +50,7 @@ function SpeakerRow({ m, sp, others, reload }: { m: MeetingDetail; sp: Speaker; 
     reload();
   };
   return (
-    <li className="rounded-xl border border-line bg-surface/60 p-2.5">
+    <li className="rounded-xl bg-paper-2 p-2.5">
       <div className="flex items-center gap-2">
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: speakerColor(sp.key) }} aria-hidden />
         <Input aria-label={`Name for ${sp.name}`} value={name} className="h-8" onChange={(e) => setName(e.target.value)}
@@ -309,7 +309,7 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
         ? <div className="mt-2"><ActionItems key={JSON.stringify(s.action_items.map((a) => [a.status, a.due_date, a.due_time]))} m={m} onSeek={seek} reload={reload} /></div>
         : <div className="mt-2 overflow-x-auto rounded-xl border border-line">
           <table className="w-full text-left text-sm">
-            <thead className="bg-paper-2/60 text-xs uppercase tracking-wide text-muted"><tr>
+            <thead className="bg-paper-2/60 text-xs text-muted"><tr>
               <th className="px-3 py-2 font-semibold">Owner</th><th className="px-3 py-2 font-semibold">Task</th>
               <th className="px-3 py-2 font-semibold">Due</th><th className="px-3 py-2 font-semibold">Said at</th></tr></thead>
             <tbody>{s.action_items.map((a, i) => {
@@ -551,9 +551,9 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
       <div className="mb-2 flex gap-1 lg:hidden" role="tablist" aria-label="Review">
         {([["transcript", "Transcript"], ["summary", "Note"]] as const).map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={pane === k} onClick={() => setPane(k)}
-            className={cn("rounded-full px-3 py-1 text-sm font-semibold", pane === k ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
+            className={cn("rounded-full px-3 py-1 text-sm font-semibold", pane === k ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
       </div>
-      <div ref={split} className="flex min-h-0 rounded-2xl border border-line bg-surface/80 p-3 lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
+      <div ref={split} className="flex min-h-0 rounded-2xl bg-surface shadow-card p-3 lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
         <div className={cn("min-w-0 flex-1 lg:block lg:w-[var(--tw)] lg:flex-none", pane === "transcript" ? "block" : "hidden")}>{transcriptPane}</div>
         <div role="separator" aria-orientation="vertical" aria-label="Resize transcript and note" tabIndex={0}
           aria-valuenow={Math.round(ratio * 100)} aria-valuemin={30} aria-valuemax={62} onPointerDown={drag}

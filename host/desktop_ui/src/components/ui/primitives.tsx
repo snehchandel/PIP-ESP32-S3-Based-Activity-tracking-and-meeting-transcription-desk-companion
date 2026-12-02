@@ -3,14 +3,14 @@ import type { HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes, ReactNod
 import { cn } from "../../lib/utils";
 
 export function Card({ className, ...p }: HTMLAttributes<HTMLElement>) {
-  return <section className={cn("rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[0_1px_0_#0000000a]",
+  return <section className={cn("rounded-[var(--radius-card)] bg-surface p-5 shadow-card",
     className)} {...p} />;
 }
 
 export function CardTitle({ children, aside, id }: { children: ReactNode; aside?: ReactNode; id?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 id={id} className="text-[15px] font-bold tracking-tight text-ink">{children}</h2>
+      <h2 id={id} className="text-base font-bold text-ink">{children}</h2>
       {aside}
     </div>
   );
@@ -18,18 +18,19 @@ export function CardTitle({ children, aside, id }: { children: ReactNode; aside?
 
 type Tone = "neutral" | "accent" | "ok" | "ink";
 const TONES: Record<Tone, string> = {
-  neutral: "bg-paper-2 text-ink-2 border-line",
-  accent: "bg-accent-soft text-accent-ink border-accent-line",
-  ok: "bg-ok-soft text-ok border-ok-line",
-  ink: "bg-ink text-paper border-ink",
+  neutral: "bg-paper-2 text-ink-2",
+  accent: "bg-accent-soft text-accent-ink",
+  ok: "bg-ok-soft text-ok",
+  ink: "bg-ink text-paper",
 };
 
+/** Tags are flat fills with no border, so they never look like buttons (BRAND.md §2). */
 export function Badge({ tone = "neutral", className, ...p }: HTMLAttributes<HTMLSpanElement> & { tone?: Tone }) {
-  return <span className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+  return <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold",
     TONES[tone], className)} {...p} />;
 }
 
-const field = "w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted " +
+const field = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted " +
   "focus:border-accent focus:outline-none";
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
@@ -45,19 +46,20 @@ export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectEleme
 }
 
 export function Label({ className, ...p }: LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1 block text-xs font-semibold uppercase tracking-wide text-muted", className)} {...p} />;
+  return <label className={cn("mb-1 block text-[13px] font-semibold text-ink-2", className)} {...p} />;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
+  return <p className="rounded-lg bg-paper-2 px-4 py-6 text-center text-sm text-muted">{children}</p>;
 }
 
-/* Kind dots (docs/BRAND.md §2): every item shows what it is with the same small mark everywhere. */
+/* Kind marks (docs/BRAND.md §3): every item shows what it is with the same small mark everywhere, in the colour of
+   its pastel card. */
 export type Kind = "task" | "reminder" | "alarm" | "event" | "done" | "parked";
 const KIND_DOT: Record<Kind, string> = {
-  task: "rounded-[2px] bg-ink",
-  reminder: "rounded-full bg-accent",
-  alarm: "rounded-full border-2 border-accent",
+  task: "rounded-[3px] bg-tint-task-sub",
+  reminder: "rounded-full bg-tint-reminder-sub",
+  alarm: "rounded-full border-2 border-tint-alarm-sub",
   event: "rounded-full bg-event",
   done: "rounded-full bg-ok",
   parked: "rounded-full border-[1.5px] border-muted",
@@ -86,7 +88,7 @@ export function Dial({ remainingMs, totalMs, running, label, size = 104, ariaLab
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="tabular font-mono font-semibold leading-none tracking-tight"
           style={{ fontSize: size * 0.21 }} aria-label={ariaLabel}>{label}</span>
-        <span className="eyebrow mt-1 !text-[10px]">
+        <span className="meta mt-1 !text-[11px]">
           {caption ?? (running ? "left" : "paused")}</span>
       </div>
     </div>
@@ -105,11 +107,22 @@ export function StepBars({ total, current }: { total: number; current: number })
   );
 }
 
+/** Section heading with a count chip ("Today  3"): sentence case, no tracked-out capitals (BRAND.md §4). */
+export function SectionTitle({ title, count, aside }: { title: string; count?: number; aside?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <h2 className="text-base font-bold text-ink">{title}</h2>
+      {count !== undefined && <span className="tabular rounded-full bg-paper-2 px-2 py-px text-xs font-semibold text-muted">{count}</span>}
+      {aside && <span className="ml-auto">{aside}</span>}
+    </div>
+  );
+}
+
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold tracking-[-0.02em]">{title}</h1>
+        <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

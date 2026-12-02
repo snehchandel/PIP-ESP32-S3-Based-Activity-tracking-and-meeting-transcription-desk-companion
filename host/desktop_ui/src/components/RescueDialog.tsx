@@ -22,13 +22,13 @@ export function RescueDialog({ open, onOpenChange, step, remainingMs }: {
     <Dialog open={open} onOpenChange={onOpenChange} title="Cut this step in half"
       description="Too big right now? Shrink it. Nothing is deleted — the rest moves to the next step.">
       <div className="space-y-2">
-        <div className="rounded-2xl border border-line bg-surface p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Now</p>
+        <div className="rounded-xl bg-paper-2 p-3">
+          <p className="text-xs font-semibold text-muted">Now</p>
           <p className="font-semibold">{base} (first half)</p>
           <p className="tabular text-sm text-ink-2">{fmtMs(cur * 1000)}</p>
         </div>
-        <div className="rounded-2xl border border-dashed border-line bg-paper-2 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Inserted next</p>
+        <div className="rounded-xl bg-accent-soft p-3">
+          <p className="text-xs font-semibold text-muted">Inserted next</p>
           <p className="font-semibold">{base} (second half)</p>
           <p className="tabular text-sm text-ink-2">{fmtMs(nxt * 1000)}</p>
         </div>

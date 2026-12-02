@@ -62,7 +62,7 @@ export default function AlarmsView() {
           {!state || state.alarms.length === 0 ? <Empty>No alarms yet.</Empty> : (
             <ul className="space-y-2">
               {state.alarms.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2">
+                <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper-2 px-3 py-2">
                   <span className="tabular text-xl font-black">{a.local_hhmm}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{a.title}</p>
@@ -95,7 +95,7 @@ export default function AlarmsView() {
             {f.schedule_kind === "ONCE" ? (
               <div><Label htmlFor="al-date">Date (blank = next occurrence)</Label><Input id="al-date" type="date" value={f.fire_date} onChange={(e) => set("fire_date", e.target.value)} /></div>
             ) : (
-              <fieldset><legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Days</legend>
+              <fieldset><legend className="mb-1 text-xs font-semibold text-muted">Days</legend>
                 <div className="flex flex-wrap gap-1">{DAYS.map((d) => (
                   <Button key={d} size="sm" variant={f.days.includes(d) ? "primary" : "outline"} aria-pressed={f.days.includes(d)}
                     onClick={() => set("days", f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d])}>{d}</Button>))}</div>
@@ -108,7 +108,7 @@ export default function AlarmsView() {
               <div><Label htmlFor="al-snooze">Snooze (min)</Label><Input id="al-snooze" type="number" min={1} max={60} value={f.snooze_min} onChange={(e) => set("snooze_min", Number(e.target.value))} /></div>
             </div>
             {f.audio_mode === "TTS" && (
-              <div className="space-y-2 rounded-xl border border-line bg-surface/60 p-3">
+              <div className="space-y-2 rounded-xl bg-paper-2 p-3">
                 <div><Label htmlFor="al-voice">Voice</Label>
                   <Select id="al-voice" value={f.voice} onChange={(e) => set("voice", e.target.value)}>
                     <option value="">Default wake-up voice ({settings?.alarm_voice_female ?? "female"})</option>

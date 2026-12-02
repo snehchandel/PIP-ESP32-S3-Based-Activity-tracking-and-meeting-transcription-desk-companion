@@ -59,11 +59,11 @@ function AppearanceCard() {
         {THEMES.map((t) => (
           <button key={t.id} type="button" role="radio" aria-checked={pref === t.id} onClick={() => setPref(t.id)}
             className={cn("flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold",
-              pref === t.id ? "bg-ink text-paper" : "text-ink-2 hover:text-ink")}>
+              pref === t.id ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:text-ink")}>
             <t.icon size={15} aria-hidden /> {t.label}</button>
         ))}
       </div>
-      <p className="mt-3 text-sm text-muted">Light is calm zinc grey with indigo; dark is the same on near-black, easier on the eyes
+      <p className="mt-3 text-sm text-muted">Light is a navy sidebar with soft pastel cards on near-white; dark is the same on deep navy, easier on the eyes
         at night.</p>
     </Card>
   );
@@ -96,13 +96,13 @@ export default function SettingsView() {
   return (
     <div className="grid gap-6 md:grid-cols-[210px_minmax(0,1fr)]">
       <nav aria-label="Settings sections" className="md:sticky md:top-5 md:self-start">
-        <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wide text-muted">Settings</p>
+        <p className="mb-2 px-3 text-xs font-semibold text-muted">Settings</p>
         <ul className="flex gap-1 overflow-x-auto md:flex-col">
           {SECTIONS.map((x) => (
             <li key={x.id}><button type="button" aria-current={x.id === sec ? "page" : undefined}
               onClick={() => setParams(x.id === "general" ? {} : { section: x.id }, { replace: true })}
               className={cn("flex w-full shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold",
-                x.id === sec ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>
+                x.id === sec ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>
               <x.icon size={16} aria-hidden /> {x.label}</button></li>))}
         </ul>
       </nav>

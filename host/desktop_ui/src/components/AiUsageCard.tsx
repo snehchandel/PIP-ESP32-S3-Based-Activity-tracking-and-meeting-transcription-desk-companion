@@ -91,12 +91,12 @@ export function AiUsageCard() {
       <div className="grid gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
         <div className="space-y-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">This month</p>
+            <p className="text-xs font-semibold text-muted">This month</p>
             <p className="tabular text-3xl font-black">{usd(u.month.cost_usd)}</p>
             <p className="tabular text-xs text-muted">{u.month.calls} call{u.month.calls === 1 ? "" : "s"} · {tok(u.month.prompt_tokens)} in · {tok(u.month.completion_tokens)} out</p>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today</p>
+            <p className="text-xs font-semibold text-muted">Today</p>
             <p className="tabular text-lg font-bold">{usd(u.today.cost_usd)}</p>
             <p className="tabular text-xs text-muted">{u.today.calls} call{u.today.calls === 1 ? "" : "s"} · {tok(u.today.prompt_tokens + u.today.completion_tokens)} tokens</p>
           </div>
@@ -104,7 +104,7 @@ export function AiUsageCard() {
             <div>
               <div className="h-2.5 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-valuenow={Math.round(pct * 100)}
                 aria-valuemin={0} aria-valuemax={100} aria-label="Share of monthly cap used">
-                <div className="h-full rounded-full bg-ink-2" style={{ width: `${pct * 100}%` }} /></div>
+                <div className="h-full rounded-full bg-accent" style={{ width: `${pct * 100}%` }} /></div>
               <p className={`mt-1 flex items-center gap-1 text-xs font-semibold ${state === "REACHED" ? "text-danger"
                 : state === "WARN" ? "text-accent-ink" : "text-ok"}`}>
                 <StateIcon size={13} aria-hidden />

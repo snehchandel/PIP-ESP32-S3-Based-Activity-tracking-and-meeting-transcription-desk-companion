@@ -795,6 +795,7 @@ random picks from a library.
 - **Not changed:** the 1-bit device UI, the device mirror and meeting speaker colours.
 
 ## ADR-048 — Brand: cool Zinc + Indigo, Zinc night dark (replaces ADR-047)
+- **Superseded by ADR-049** (navy sidebar, blue accent, pastel cards). Kept for the record.
 - **Why:** after living with the warm Terracotta brand for a day the owner wrote a design spec that bans warm
   backgrounds, terracotta/brown accents, serif type, 0 px corners and heavy dividing lines, and asks for a calm,
   high-contrast productivity look. Options were compared in a theme explorer (accent, neutrals, font, corners,
@@ -814,3 +815,28 @@ random picks from a library.
   "Move to today". The link status moved from the bottom of the sidebar to right under the menu.
 - **Not changed:** the device UI, the device mirror, meeting speaker colours, the dark/light switch (ADR-047).
 
+## ADR-049 — Brand: navy sidebar, blue accent, pastel cards (replaces ADR-048)
+- **Why:** the owner showed a reference screenshot of a team planner (a coloured sidebar, a light tools rail with
+  soft outlined icon tiles, pastel task cards, pill buttons) and a list of habits AI-made interfaces fall back on,
+  to be avoided explicitly: warm cream backgrounds, terracotta or brown accents, muddy low-contrast grey text,
+  outlines around every box, indigo-to-purple gradients, serif headings, plain Inter/system type with flat weights,
+  proportional timer digits, tiny tracked-out capital labels everywhere, wireframe grids, sharp corners, flat
+  hierarchy, cramped padding, equal 3-column grids, tags that look like buttons, heavy solid active blocks,
+  hover-less lists and emoji icons. ADR-048 itself used capital eyebrows everywhere, a solid dark active nav block
+  and an indigo accent, so it broke several of them.
+- **Choice:** our own palette in the reference's spirit (not a copy of that product): a navy sidebar (`#1c2554`,
+  the current page a lighter navy pill), a clear blue accent (`#2468e8`, white text 5.0:1), a cool near-white
+  canvas (`#f5f7fb`) with white cards on a soft navy shadow instead of outlines, and pastel cards by kind (task
+  mint, event sky, reminder rose, alarm sun; done = soft grey) whose text is a dark shade of the same hue. Dark
+  version "Navy night" uses the same tokens. Font: Figtree (variable, OFL, bundled from `@fontsource-variable`, so
+  it works offline) with a real weight scale (400/500/600/700/800); Cascadia Mono + tabular figures for timers.
+  Corners: cards 12 px, rows and inputs 8 px, buttons and tags full pills.
+- **Contrast:** every text pair passes WCAG 2.1 AA (4.5:1), including completed items (`done` `#626b8a`, 4.7:1 on
+  the grey fill) and the secondary text on each pastel; ADR-048's two accepted exceptions are gone.
+- **How:** new tokens `side-*` (sidebar), `tint-*` (pastel cards), `shadow-card`; `.eyebrow` became `.meta`
+  (sentence case) and every `uppercase tracking-wide` label in the app is sentence case now. The sidebar keeps the
+  views and the link status right under the menu; a 64 px **Tools** rail holds PIP device, Settings and a
+  light/dark switch as soft tiles (number keys keep their order). Selected states everywhere (meeting list,
+  settings sections, segmented controls) are a soft blue fill instead of a solid dark block; progress bars use the
+  accent. Inner list items are soft grey fills instead of outlined boxes; dialogs and menus float on shadows.
+- **Not changed:** the device UI, the device mirror, meeting speaker colours, the light/dark mechanism (ADR-047).

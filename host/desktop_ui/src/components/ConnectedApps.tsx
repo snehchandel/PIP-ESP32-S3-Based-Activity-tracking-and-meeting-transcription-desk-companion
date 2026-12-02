@@ -43,7 +43,7 @@ export function ConnectionsPanel() {
         <div className="grid gap-2 sm:grid-cols-2">
           {tiles.map(([k, Icon, title, hint]) => (
             <button key={k} type="button" onClick={() => setW(k)}
-              className="flex items-start gap-3 rounded-2xl border border-line bg-surface/60 px-4 py-3 text-left hover:bg-surface">
+              className="flex items-start gap-3 rounded-xl bg-paper-2 px-4 py-3 text-left hover:bg-accent-soft">
               <Icon size={20} className="mt-0.5 shrink-0" aria-hidden />
               <span><span className="block font-semibold">{title}</span><span className="text-sm text-muted">{hint}</span></span>
             </button>))}
@@ -54,7 +54,7 @@ export function ConnectionsPanel() {
         <CardTitle>Connected</CardTitle>
         {!info ? null : info.apps.length === 0 ? <p className="text-sm text-muted">Nothing connected yet.</p> : (
           <ul className="space-y-2">{info.apps.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2">
+            <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper-2 px-3 py-2">
               {a.kind === "phone" ? <Smartphone size={15} aria-hidden /> : <Bot size={15} aria-hidden />}
               <span className="font-semibold">{a.name}</span>
               <span className="text-xs text-muted">{ago(a.last_used_at)}</span>
@@ -63,7 +63,7 @@ export function ConnectionsPanel() {
                 <Trash2 size={13} aria-hidden /> Remove</Button>
             </li>))}</ul>)}
         {(info?.webhooks.length ?? 0) > 0 && <div className="mt-4 space-y-1 border-t border-line pt-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Webhooks</p>
+          <p className="text-xs font-semibold text-muted">Webhooks</p>
           {info?.webhooks.map((h) => (
             <div key={h.id} className="flex items-center gap-2 text-xs">
               <span className="min-w-0 flex-1 truncate font-mono" title={h.url}>{h.url}</span>

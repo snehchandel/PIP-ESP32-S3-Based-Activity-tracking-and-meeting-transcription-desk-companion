@@ -69,7 +69,7 @@ function FindBox({ onOpen, current, onAsk, asking, chat, onShowChat }: {
             title={k === "one" ? (current ? `Only in “${current.title}”` : "Open a meeting first") : "Every meeting you recorded"}
             onClick={() => setScope(k)}
             className={cn("flex-1 rounded-full px-2 py-1 font-semibold disabled:opacity-40",
-              scope === k ? "bg-ink text-paper" : "text-muted hover:bg-paper-2")}>{label}</button>))}
+              scope === k ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-paper-2")}>{label}</button>))}
       </div>
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
@@ -111,10 +111,10 @@ function MeetingRow({ m, selected, onPick }: { m: MeetingListItem; selected: boo
   const Icon = SOURCE_ICON[m.source as keyof typeof SOURCE_ICON] ?? Mic;
   return (
     <button onClick={onPick} aria-pressed={selected}
-      className={cn("w-full rounded-xl px-2.5 py-2 text-left", selected ? "bg-ink text-paper" : "hover:bg-paper-2")}>
+      className={cn("w-full rounded-xl px-2.5 py-2 text-left", selected ? "bg-accent-soft text-accent-ink" : "hover:bg-paper-2")}>
       <p className="flex items-center gap-1.5 truncate text-sm font-semibold"><Icon size={12} className="shrink-0 opacity-60" aria-hidden />
         <span className="truncate">{m.title}</span></p>
-      <p className={cn("text-xs", selected ? "text-paper/70" : "text-muted")}>
+      <p className={cn("text-xs", selected ? "text-ink-2" : "text-muted")}>
         {new Date(m.started_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · <span className="tabular">{clock(m.duration_s)}</span>
         {m.speaker_names.length > 0 && <> · <Users size={10} className="inline" aria-hidden /> {m.speaker_names.length}</>}</p>
       {(m.status !== "READY" || m.summary_status === "QUEUED" || m.summary_status === "SUMMARIZING") && <div className="mt-1">
@@ -213,7 +213,7 @@ export default function MeetingsView() {
             {([["list", "List", LayoutList], ["graph", "Graph", Waypoints]] as const).map(([t, name, Icon]) => (
               <button key={t} id={`meetings-tab-${t}`} type="button" role="tab" aria-selected={tab === t} aria-controls={`meetings-panel-${t}`}
                 title={name} onClick={() => setTab(t)}
-                className={cn("inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold", tab === t ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2")}>
+                className={cn("inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold", tab === t ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>
                 <Icon size={13} aria-hidden /> {name}</button>))}
           </div>
         </div>
@@ -230,12 +230,12 @@ export default function MeetingsView() {
         <nav aria-label="All meetings" className="min-h-[9rem] flex-1 overflow-y-auto pr-1">
           {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
             <div key={g} className="mb-2">
-              <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{g}</p>
+              <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold text-muted">{g}</p>
               <ul className="space-y-0.5">{ms.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
             </div>))}
           {archived.length > 0 && (
             <details className="mt-2 border-t border-line pt-2">
-              <summary className="cursor-pointer px-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Archived ({archived.length})</summary>
+              <summary className="cursor-pointer px-2.5 text-[11px] font-semibold text-muted">Archived ({archived.length})</summary>
               <ul className="mt-1 space-y-0.5">{archived.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
             </details>)}
         </nav>
@@ -257,7 +257,7 @@ export default function MeetingsView() {
               onNew={() => setChat({ ...chat, turns: [] })} onAsk={(q, engine) => void ask(q, engine, chat)} />
               : sel ? <MeetingReview key={sel} id={sel} jumpTo={jump} onDeleted={() => { pick(null); load(); }}
               onShowInGraph={() => { setNode(`meeting:${sel}`); setTab("graph"); }} />
-              : <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line text-center">
+              : <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl bg-surface text-center shadow-card">
                 <p className="text-lg font-bold">Record your first meeting</p>
                 <p className="max-w-md text-sm text-muted">With this PC's microphone (and the sound of a call), a phone{list?.meetings.length === 0 ? "" : ""} or PIP.
                   It's transcribed and summarised on this PC - nothing leaves it.</p>

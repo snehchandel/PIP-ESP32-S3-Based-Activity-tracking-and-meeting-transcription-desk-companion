@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "../../lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold " +
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold " +
     "transition-colors disabled:pointer-events-none disabled:opacity-45 cursor-pointer select-none",
   {
     variants: {
@@ -13,7 +13,7 @@ const buttonVariants = cva(
         // primary = the one main action of a view (BRAND.md §2): solid accent
         primary: "bg-accent text-on-accent hover:bg-accent-hover",
         accent: "bg-accent text-on-accent hover:bg-accent-hover",
-        outline: "border border-line-strong bg-transparent text-ink-3 hover:bg-paper-2",
+        outline: "border border-line-strong bg-surface text-ink-3 hover:bg-paper-2",
         ghost: "text-ink-2 hover:bg-paper-2",
         danger: "border border-line-strong bg-transparent text-danger hover:bg-danger-soft",
       },

@@ -26,7 +26,7 @@ export function Menu({ label, items, className, align = "left" }: {
       <Button size="sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {label} <ChevronDown size={13} aria-hidden /></Button>
       {open && (
-        <div role="menu" className={cn("absolute z-30 mt-1 min-w-48 rounded-2xl border border-line bg-surface p-1 shadow-xl",
+        <div role="menu" className={cn("absolute z-30 mt-1 min-w-48 rounded-xl bg-surface p-1 shadow-raised",
           align === "right" ? "right-0" : "left-0")}>
           {items.map((it, i) => {
             const cls = "flex w-full flex-col items-start rounded-xl px-3 py-2 text-left text-sm hover:bg-paper-2 disabled:opacity-40";

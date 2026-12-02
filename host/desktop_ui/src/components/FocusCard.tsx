@@ -55,7 +55,7 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
       {done && step && <p className="mt-1 text-center text-sm text-muted">Up next: {step.title} ({step.duration_min}m)</p>}
       <div className="my-4 h-2.5 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-label="Step progress"
         aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-ink transition-[width] duration-700" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${pct}%` }} />
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         {done ? (

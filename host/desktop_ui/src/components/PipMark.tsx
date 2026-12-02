@@ -1,8 +1,8 @@
 /** Small vector PIP mark (spherical body, mast + ball tip, visor, pill eyes) in the brand tokens, so it flips with
-    the theme (docs/BRAND.md §5). */
-export function PipMark({ size = 28 }: { size?: number }) {
-  const ink = "var(--color-ink)";
-  const face = "var(--color-surface)";
+    the theme (docs/BRAND.md §5). The sidebar passes fixed colours: it sits on a white disc there. */
+export function PipMark({ size = 28, ink = "var(--color-ink)", face = "var(--color-surface)" }: {
+  size?: number; ink?: string; face?: string;
+}) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="PIP">
       <line x1="15" y1="10" x2="11" y2="3" stroke={ink} strokeWidth="2" strokeLinecap="round" />

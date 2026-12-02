@@ -22,7 +22,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
     <div className="space-y-4">
       {t && (
         <div>
-          <label htmlFor="plan-title" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted">Active task</label>
+          <label htmlFor="plan-title" className="mb-1 block text-xs font-semibold text-muted">Active task</label>
           <Input id="plan-title" value={t.title} onChange={(e) => onChange({ ...plan, active_task: { ...t, title: e.target.value } })} />
           <ol className="mt-2 space-y-1.5">
             {t.steps.map((s, i) => (
@@ -45,7 +45,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
       )}
       {plan.scheduled.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Scheduled</p>
+          <p className="mb-1 text-xs font-semibold text-muted">Scheduled</p>
           <ul className="space-y-1.5">
             {plan.scheduled.map((s, i) => (
               <li key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
@@ -59,10 +59,10 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
       )}
       {plan.parked.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Parked tangents</p>
+          <p className="mb-1 text-xs font-semibold text-muted">Parked tangents</p>
           <ul className="space-y-1.5">
             {plan.parked.map((p, i) => (
-              <li key={i} className="flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-sm">
+              <li key={i} className="flex items-center gap-2 rounded-xl bg-paper-2 px-3 py-2 text-sm">
                 <span className="flex-1">{p.title}</span>
                 <Button size="sm" variant="ghost" aria-label={`Drop ${p.title}`}
                   onClick={() => onChange({ ...plan, parked: plan.parked.filter((_, j) => j !== i) })}>
@@ -125,7 +125,7 @@ export default function VoiceView() {
           {sessions.length === 0 ? <Empty>No sessions yet.</Empty> : (
             <ul className="space-y-1.5" aria-labelledby="recent-title">
               {sessions.slice(0, 6).map((s) => (
-                <li key={s.id} className="rounded-xl border border-line bg-surface/60 px-3 py-2 text-sm">
+                <li key={s.id} className="rounded-xl bg-paper-2 px-3 py-2 text-sm">
                   <div className="flex items-center gap-2"><Badge>{s.status.toLowerCase()}</Badge>
                     <span className="text-xs text-muted">{s.planner_mode}</span></div>
                   <p className="mt-1 line-clamp-2">{s.transcript}</p>
