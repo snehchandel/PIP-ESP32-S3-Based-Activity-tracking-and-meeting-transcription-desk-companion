@@ -88,6 +88,17 @@ def _clock(sec: float) -> str:
     return f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
+def short_title(text: str, limit: int) -> str:
+    """Shorten an action item to a title without cutting a word in half (the full text stays in the note)."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    if " " in cut[limit // 2:]:
+        cut = cut[:cut.rindex(" ")]
+    return cut.rstrip(" ,;:-") + "…"
+
+
 def wav_header(data_bytes: int) -> bytes:
     return (b"RIFF" + struct.pack("<I", 36 + data_bytes) + b"WAVEfmt " +
             struct.pack("<IHHIIHH", 16, 1, 1, SR, SR * 2, 2, 16) + b"data" + struct.pack("<I", data_bytes))
@@ -1339,13 +1350,14 @@ class MeetingService:
             note = f"From meeting '{m['title']}'" + (f" (owner: {a['owner']})" if a.get("owner") else "") + \
                 (f" (due: {a['due']})" if a.get("due") else "")
             if kind == "task":
-                ref = self.m.tasks.create_task(a["task"][:120], steps_for(a["task"]), day, tz.key, start_hhmm=hhmm or None)
+                ref = self.m.tasks.create_task(short_title(a["task"], 120), steps_for(a["task"]), day, tz.key,
+                                               start_hhmm=hhmm or None)
                 self.refine_task(ref, a["task"])
             elif kind == "reminder":
                 local = datetime.fromisoformat(f"{day}T{hhmm or '09:00'}").replace(tzinfo=tz)
-                ref = self.m.tasks.add_reminder(a["task"][:120], utc_iso(local), tz.key, note)
+                ref = self.m.tasks.add_reminder(short_title(a["task"], 120), utc_iso(local), tz.key, note)
             elif kind == "park":
-                ref = self.m.tasks.park(a["task"][:64], f"{note}: {a['task']}")
+                ref = self.m.tasks.park(short_title(a["task"], 64), f"{note}: {a['task']}")
                 a["parked"] = True
             else:
                 continue

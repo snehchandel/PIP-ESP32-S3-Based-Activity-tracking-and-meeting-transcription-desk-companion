@@ -11,6 +11,7 @@ from service.config import Settings
 from service.main import create_app
 from service.meetings.actions import enrich, guess_my_name, is_mine
 from service.meetings.due import resolve_due
+from service.meetings.service import short_title
 
 from tests.support.fake_ollama import FakeOllama
 
@@ -105,6 +106,14 @@ def test_choose_what_each_action_item_becomes_and_see_dated_ones_on_the_calendar
         assert c.patch(f"/api/v1/meetings/{mid}/actions/9", json={"status": "dismissed"}).status_code == 404
         assert c.post(f"/api/v1/meetings/{mid}/actions/convert", json={"items": [{"index": 0, "as": "x"}]}).status_code == 422
     ollama.close()
+
+
+def test_long_action_items_become_titles_cut_between_words() -> None:
+    long = "Write up every garden bed plan including size, soil type, sun hours, who waters it and when"
+    t = short_title(long, 64)
+    assert len(t) <= 64 and t.endswith("…") and long.startswith(t[:-1]) and long[len(t) - 1] == " "
+    assert short_title("Book the  client room", 64) == "Book the client room"
+    assert short_title("x" * 100, 10) == "x" * 9 + "…"  # one long word: cut it anyway
 
 
 def test_archived_meetings_leave_search_questions_actions_and_calendar(tmp_path) -> None:  # type: ignore[no-untyped-def]

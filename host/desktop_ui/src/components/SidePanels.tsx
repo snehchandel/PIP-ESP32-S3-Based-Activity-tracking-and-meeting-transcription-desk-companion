@@ -123,6 +123,7 @@ export function DayPanel({ title, offset }: { title: string; offset: number }) {
 export function ParkedPanel() {
   const { state, run } = useLive();
   const [busy, setBusy] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const drop = useDropZone((d) => d.kind !== "parked", (d) => {
     const kind = d.kind;
     if (kind !== "parked") void run(() => api.agendaPark(kind, d.id));
@@ -142,11 +143,20 @@ export function ParkedPanel() {
           {state.parked.map((p) => (
             <li key={p.id} draggable onDragStart={(e) => startDrag(e, { kind: "parked", id: p.id, from: "parked" })}
               title="Drag onto Today to start it" data-testid="parked-row"
-              className="group flex cursor-grab items-center gap-2 rounded-xl border border-line bg-white/60 px-3 py-2">
-              <GripVertical size={14} aria-hidden className="-ml-1.5 shrink-0 text-line group-hover:text-muted" />
+              className="group flex cursor-grab items-start gap-2 rounded-xl border border-line bg-white/60 px-3 py-2">
+              <GripVertical size={14} aria-hidden className="-ml-1.5 mt-1 shrink-0 text-line group-hover:text-muted" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{p.title}</p>
-                {p.source_text && <p className="truncate text-xs text-muted">“{p.source_text}”</p>}
+                {/* The whole title wraps (meeting action items are long sentences); the source note folds open. */}
+                <p className="text-sm font-medium leading-snug [overflow-wrap:anywhere]">{p.title}</p>
+                {p.source_text && (
+                  <p className={cn("mt-0.5 text-xs leading-snug text-muted [overflow-wrap:anywhere]",
+                    open !== p.id && "line-clamp-2")}>“{p.source_text}”</p>
+                )}
+                {p.source_text && p.source_text.length > 90 && (
+                  <button type="button" className="mt-0.5 text-xs font-semibold text-amber-ink hover:underline"
+                    aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
+                    {open === p.id ? "Show less" : "Show all"}</button>
+                )}
               </div>
               {p.task_id ? (
                 <Button size="sm" disabled={busy !== null} onClick={() => void promote(p.id)}
