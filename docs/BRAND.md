@@ -154,6 +154,9 @@ the tools rail switches in one click (`localStorage` `pip-theme`, applied in `in
 Both palettes share the token names, so components never check the theme; SVGs that must flip use
 `var(--color-…)` (the PIP mark, the meeting graph).
 
+**The phone page** (`host/phone/`, plain HTML) uses the same colours as CSS variables, follows the phone's own
+light/dark setting, and ships Figtree next to it (`figtree.woff2` + `figtree-OFL.txt`) so it needs no internet.
+
 ## 8. Voice
 
 Short, plain and warm. Say what happened and what to do ("Couldn't reach Kimi. Your words are parked; try again in a

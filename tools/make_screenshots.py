@@ -122,10 +122,18 @@ def main() -> int:
     time.sleep(1.0)
     svc = app.state.services
     ids = seed(svc)
-    svc.manager.tasks.create_task("Finish the Q3 report", [
+    today, tz = date.today().isoformat(), svc.manager.tz.key
+    tid = svc.manager.tasks.create_task("Finish the Q3 report", [
         {"title": "Open the report template", "duration_min": 5, "is_starter": True, "activity": "computer"},
         {"title": "Write the three headline numbers", "duration_min": 15},
-        {"title": "Draft the summary paragraph", "duration_min": 20}], date.today().isoformat(), svc.manager.tz.key)
+        {"title": "Draft the summary paragraph", "duration_min": 20}], today, tz)
+    # Today shows one card per kind (BRAND.md §6): the task in focus, a reminder, an alarm (added below), a done task
+    svc.manager.tasks.create_task("Email the venue about Friday", [{"title": "Send the email", "duration_min": 5}], today, tz,
+                                  status="COMPLETED")
+    soon = datetime.now(UTC) + timedelta(minutes=50)
+    svc.manager.tasks.add_reminder("Call the dentist back", soon.strftime("%Y-%m-%dT%H:%M:%SZ"), tz)
+    svc.manager.tasks.park("Look into a standing desk", "also check whether a standing desk helps with focus")
+    svc.manager.activate_task(tid)
     svc.manager.changed()
     frames: list[Path] = []
     with sync_playwright() as p:
@@ -170,8 +178,16 @@ def main() -> int:
         page.keyboard.press("Escape")
         page.goto(f"{BASE}/settings?section=meetings")
         shot("settings-meetings")
+        later = datetime.now() + timedelta(hours=3)
+        if later.date() == date.today():  # a one-time alarm later today, so Today shows its card
+            page.request.post(f"{BASE}/api/v1/alarms", data={"title": "Pick up the kids", "local_hhmm": later.strftime("%H:%M"),
+                                                             "fire_date": today})
         page.goto(f"{BASE}/")
         shot("today")
+        page.evaluate("localStorage.setItem('pip-theme', 'dark')")  # the dark version (Navy night)
+        page.reload()
+        shot("today-dark")
+        page.evaluate("localStorage.removeItem('pip-theme')")
         page.goto(f"{BASE}/meetings?view=graph")
         shot("graph", 2.5)
         key = svc.apps.create("Demo phone", ["meetings:read", "meetings:write", "record"], kind="phone")[1]

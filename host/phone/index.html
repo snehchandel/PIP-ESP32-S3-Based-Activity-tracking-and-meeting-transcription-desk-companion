@@ -3,39 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f1e7">
+<meta name="theme-color" content="#1c2554">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>PIP on your phone</title>
 <style>
-  :root { --paper:#f6f1e7; --paper2:#ece4d4; --ink:#2b2622; --muted:#7a6f63; --amber:#e0a33b; --red:#c0392b; --line:#ddd2bf; --sage:#5d8a6a; }
+  /* Same brand as the desktop app (docs/BRAND.md, ADR-049): cool neutrals, blue accent, cards on a soft shadow,
+     sentence-case headings. Figtree ships next to this page (figtree-OFL.txt), so it works without the internet. */
+  @font-face { font-family: "Figtree"; src: url("figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+  :root { --paper:#f5f7fb; --paper2:#eef1f7; --surface:#ffffff; --ink:#1b2240; --ink2:#3f4766; --muted:#596282; --line:#e3e7f0;
+          --accent:#2468e8; --on-accent:#ffffff; --red:#c22a2a; --ok:#167a3e; --navy:#1c2554;
+          --shadow: 0 1px 2px rgb(27 34 64 / .04), 0 4px 16px rgb(27 34 64 / .06); }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper:#0b1020; --paper2:#1a2340; --surface:#131b30; --ink:#eef1fa; --ink2:#c3c9de; --muted:#98a1bd; --line:#222b45;
+            --accent:#5b9cff; --on-accent:#0b1020; --red:#f87171; --ok:#4ade80; --navy:#141c3f;
+            --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 4px 16px rgb(0 0 0 / .2); }
+    .rec { color: #0b1020 !important; }
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--paper); color:var(--ink);
+  body { margin:0; font: 17px/1.5 "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--paper); color:var(--ink);
+         -webkit-font-smoothing: antialiased;
          padding: max(16px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); }
   main { max-width: 480px; margin: 0 auto; }
-  h1 { font-size: 24px; margin: 4px 0 2px; letter-spacing: -0.01em; }
-  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 26px 0 8px; }
+  h1 { font-size: 26px; font-weight: 800; margin: 4px 0 2px; letter-spacing: -0.02em; }
+  h2 { font-size: 17px; font-weight: 700; color: var(--ink); margin: 26px 0 8px; }
   p { margin: 6px 0; }
-  .muted { color: var(--muted); font-size: 15px; }
-  .card { background: #fffaf1; border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-top: 12px; }
+  .muted { color: var(--muted); font-size: 15px; font-weight: 500; }
+  .card { background: var(--surface); border-radius: 12px; padding: 18px; margin-top: 12px; box-shadow: var(--shadow); }
   button, .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius: 999px; font: inherit; font-weight: 700;
            padding: 14px 20px; background: var(--paper2); color: var(--ink); text-decoration:none; cursor:pointer; }
   button:disabled { opacity: .45; }
-  .primary { background: var(--ink); color: var(--paper); }
+  .primary { background: var(--accent); color: var(--on-accent); }
   .rec { background: var(--red); color: #fff; width: 100%; font-size: 20px; padding: 20px; }
   .row { display:flex; gap:10px; flex-wrap: wrap; }
   .row > * { flex: 1; }
-  input[type=text] { width:100%; font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background:#fff; }
-  .timer { font-size: 54px; font-weight: 800; font-variant-numeric: tabular-nums; text-align:center; margin: 6px 0; }
-  .meter { height: 10px; border-radius: 999px; background: var(--paper2); overflow: hidden; }
-  .meter > div { height:100%; width:0; background: var(--sage); transition: width .1s; }
+  input[type=text] { width:100%; font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+  input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .timer { font: 800 54px/1.1 "Cascadia Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; text-align:center; margin: 10px 0; }
+  .meter { height: 8px; border-radius: 999px; background: var(--paper2); overflow: hidden; }
+  .meter > div { height:100%; width:0; background: var(--accent); transition: width .1s; }
   .status { font-size: 15px; text-align:center; min-height: 1.4em; }
   .err { color: var(--red); }
-  .ok { color: var(--sage); }
+  .ok { color: var(--ok); }
   ol { padding-left: 20px; } li { margin: 4px 0; }
   .hidden { display: none !important; }
-  progress { width: 100%; }
+  progress { width: 100%; accent-color: var(--accent); }
   details summary { cursor: pointer; font-weight: 700; }
   code { background: var(--paper2); padding: 1px 5px; border-radius: 6px; font-size: 14px; word-break: break-all; }
 </style>

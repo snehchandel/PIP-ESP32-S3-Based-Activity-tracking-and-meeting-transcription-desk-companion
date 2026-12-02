@@ -8,7 +8,7 @@ Record with what you already have: your PC's microphone (and the other side of a
 on your Wi-Fi, or the optional PIP desk robot. Pipsphere transcribes it, tells the speakers apart and writes the
 notes **on your machine**. No meeting bot joins your calls, and nothing is uploaded.
 
-[![Latest release](https://img.shields.io/github/v/release/snehchandel/Pipsphere?label=download&color=e8781f)](https://github.com/snehchandel/Pipsphere/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/snehchandel/Pipsphere?label=download&color=2468e8)](https://github.com/snehchandel/Pipsphere/releases/latest)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
 ![Runs locally](https://img.shields.io/badge/AI-runs%20on%20your%20PC-2e7d32)
 [![MCP](https://img.shields.io/badge/MCP-ready-6b4fbb)](docs/API.md#6-mcp-ai-assistants)
@@ -45,8 +45,10 @@ notes **on your machine**. No meeting bot joins your calls, and nothing is uploa
 | **Review a meeting.** Transcript and note side by side, a sticky player that follows along, click any line to jump there. | **Record with what you have.** A microphone plus the call audio, kept on separate tracks so speakers stay apart. |
 | ![Note formats: PIP standard, daily stand-up, 1:1, project sync, retrospective, client call, brainstorm, lecture](docs/images/app/templates.png) | ![Connections: a phone, an AI assistant, your own app, a webhook](docs/images/app/connections.png) |
 | **Note formats.** Eight built in, or write your own. Switch a meeting to another format at any time. | **Connect anything.** Step-by-step wizards for a phone, an AI assistant, your own app or a webhook. |
-| ![The meeting graph: meetings, people and topics linked together](docs/images/app/graph.png) | ![Today: one focus task with small steps and a timer](docs/images/app/today.png) |
-| **See how meetings connect.** People and topics link meetings, the same links your Obsidian notes get. | **One thing at a time.** Today's focus task, broken into small steps. |
+| ![Today: the step in focus with a timer ring, then today's reminders, alarms and tasks as coloured cards, parked tangents and tomorrow](docs/images/app/today.png) | ![Today in dark mode: the same screen on deep navy](docs/images/app/today-dark.png) |
+| **One thing at a time.** The step in focus with its timer, then today as colour-coded cards: tasks, reminders, alarms. | **Light or dark.** Follows Windows, or switch with one click in the Tools rail. |
+| ![The meeting graph: meetings, people and topics linked together](docs/images/app/graph.png) | ![A meeting being transcribed on this PC, with its progress](docs/images/app/transcribing.png) |
+| **See how meetings connect.** People and topics link meetings, the same links your Obsidian notes get. | **Transcribed on your PC.** Watch the progress; the note follows when it's done. |
 
 <p align="center">
   <img src="docs/images/app/phone.png" width="260" alt="The phone page: record a meeting or send a recording to the PC">
